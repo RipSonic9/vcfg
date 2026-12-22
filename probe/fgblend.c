@@ -236,19 +236,14 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
 {
     (void)argc; (void)argv;
     map_system_fn map_system = 0;
-    void *m = 0, *e = 0;
-    off_t off = 0;
+    void *m = 0;
     out("--- fgblend etapa 1 ---\n");
-    /* quadro extra na direct: precisa ser reservado antes do jogo pegar tudo */
-    s32 r = sceKernelAllocateDirectMemory(0, sceKernelGetDirectMemorySize(), EXTRA_SIZE, 0x10000, 3, &off);
-    if (r == 0) r = sceKernelMapDirectMemory(&e, EXTRA_SIZE, 0x33, 0, off, 0x10000);
-    out("direct 9 MB: 0x%08x %p\n", r, e);
-    if (r == 0) g_extra = (u8 *)e;
     if (sceKernelDlsym(0x2001, "sceKernelMapNamedSystemFlexibleMemory", (void **)&map_system) != 0 || !map_system) return 0;
-    r = map_system(&m, 24u * MB, 0x33, 0, "fgblend");
-    out("system 24 MB: 0x%08x %p\n", r, m);
+    s32 r = map_system(&m, 24u * MB + EXTRA_SIZE, 0x33, 0, "fgblend");
+    out("system 33 MB: 0x%08x %p\n", r, m);
     if (r != 0) return 0;
-    memset(m, 0, 24u * MB);
+    memset(m, 0, 24u * MB + EXTRA_SIZE);
+    g_extra = (u8 *)m + 24u * MB;   /* por enquanto na system: nao tira direct do jogo */
     memcpy((u8 *)m + CODE_AT, kernel_bin, kernel_bin_len);
     g_mem = (u8 *)m;
     HOOK32(sceVideoOutRegisterBuffers);
