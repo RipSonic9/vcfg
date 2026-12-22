@@ -19,7 +19,6 @@ s32 sceGnmSubmitAndFlipCommandBuffers(u32 count, void *dcb[], u32 *dcbSz, void *
                                       u32 handle, u32 index, u32 mode, s64 arg);
 s32 sceGnmSubmitAndFlipCommandBuffersForWorkload(u32 wl, u32 count, void *dcb[], u32 *dcbSz, void *ccb[], u32 *ccbSz,
                                                  u32 handle, u32 index, u32 mode, s64 arg);
-u32 sceGnmGetGpuCoreClockFrequency(void);
 typedef s32 (*map_system_fn)(void **, size_t, int, int, const char *);
 
 HOOK_INIT(sceGnmSubmitAndFlipCommandBuffers);
@@ -98,7 +97,7 @@ static void work(void)
     if (t >= 14000000ull) {
         double secs = (double)(t - 2000000ull) / 1000000.0;
         double fps = g_flips / secs;
-        u32 hz = sceGnmGetGpuCoreClockFrequency();
+        u32 hz = sceKernelIsNeoMode() ? 911000000u : 800000000u;
         double ms = (g_samples && hz) ? (double)g_ticks * 1000.0 / g_samples / hz : -1.0;
         out("copia %3u MB/frame: fps %.1f, custo GPU %.2f ms\n", k_levels[g_level], fps, ms);
         g_flips = g_samples = 0;
