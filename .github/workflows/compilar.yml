@@ -1,0 +1,16 @@
+name: compilar
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/docker-build/fetch-deps.sh
+      - run: docker build --platform linux/amd64 --target base -t vcfg-build:oo054-llvm18 -f tools/docker-build/build.Dockerfile tools/docker-build/dl
+      - run: bash tools/docker-build/build_all.sh . "$RUNNER_TEMP/out" "$(head -n 1 VERSION | tr -d '\r ')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vcfg
+          path: |
+            ${{ runner.temp }}/out/*.prx
+            ${{ runner.temp }}/out/*.pkg
