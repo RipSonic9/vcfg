@@ -47,6 +47,7 @@ static void out(const char *fmt, ...)
     int fd = open("/data/gpumeter.txt", O_WRONLY | O_CREAT | O_APPEND, 0666);
     if (fd < 0) return;
     write(fd, line, (size_t)n);
+    fsync(fd);
     close(fd);
 }
 
@@ -89,6 +90,8 @@ static void work(void)
     void *dcbs[1] = { d };
     u32 sizes[1] = { (u32)((u8 *)p - (u8 *)d) };
     *busy = 1;
+    static u32 said;
+    if (said != g_level + 1u) { said = g_level + 1u; out("nivel %u MB: enviando\n", k_levels[g_level]); }
     s32 r = sceGnmSubmitCommandBuffers(1, dcbs, sizes, 0, 0);
     if (r != 0) { out("submit falhou 0x%08x\n", r); g_done = 1; return; }
     g_slot = (g_slot + 1u) % SLOTS;
@@ -108,7 +111,7 @@ static void work(void)
     }
 }
 
-static s32 sceGnmSubmitAndFlipCommandBuffers_hook(u32 count, void *dcb[], u32 *dcbSz, void *ccb[], u32 *ccbSz, u32 handle, u32 index, u32 mode, s64 arg)
+static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBuffers_hook(u32 count, void *dcb[], u32 *dcbSz, void *ccb[], u32 *ccbSz, u32 handle, u32 index, u32 mode, s64 arg)
 {
     int mine = !g_inside;
     if (mine) { g_inside = 1; work(); }
@@ -119,7 +122,7 @@ static s32 sceGnmSubmitAndFlipCommandBuffers_hook(u32 count, void *dcb[], u32 *d
     return r;
 }
 
-static s32 sceGnmSubmitAndFlipCommandBuffersForWorkload_hook(u32 wl, u32 count, void *dcb[], u32 *dcbSz, void *ccb[],
+static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBuffersForWorkload_hook(u32 wl, u32 count, void *dcb[], u32 *dcbSz, void *ccb[],
                                                              u32 *ccbSz, u32 handle, u32 index, u32 mode, s64 arg)
 {
     int mine = !g_inside;
@@ -131,7 +134,7 @@ static s32 sceGnmSubmitAndFlipCommandBuffersForWorkload_hook(u32 wl, u32 count, 
     return r;
 }
 
-s32 attr_public plugin_load(s32 argc, const char *argv[])
+s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, const char *argv[])
 {
     (void)argc; (void)argv;
     map_system_fn map_system = 0;
@@ -142,9 +145,12 @@ s32 attr_public plugin_load(s32 argc, const char *argv[])
     out("memoria: 0x%08x %p\n", r, m);
     if (r != 0) return 0;
     memset(m, 0, 24u * MB);
+    out("memoria zerada\n");
     g_mem = (u8 *)m;
     HOOK32(sceGnmSubmitAndFlipCommandBuffers);
+    out("hook 1 ok\n");
     HOOK32(sceGnmSubmitAndFlipCommandBuffersForWorkload);
+    out("hook 2 ok\n");
     return 0;
 }
 
