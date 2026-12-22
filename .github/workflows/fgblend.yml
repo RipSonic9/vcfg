@@ -1,0 +1,30 @@
+name: fgblend
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/docker-build/fetch-deps.sh
+      - run: docker build --platform linux/amd64 --target base -t vcfg-build:oo054-llvm18 -f tools/docker-build/build.Dockerfile tools/docker-build/dl
+      - name: montar o shader
+        run: |
+          sudo apt-get update && sudo apt-get install -y llvm-18 clang-18
+          clang-18 -x assembler --target=amdgcn-- -mcpu=bonaire -c probe/blend.s -o kernel.o
+          llvm-objcopy-18 -O binary -j .text kernel.o kernel.bin
+          test -s kernel.bin
+          xxd -i kernel.bin > probe/kernel.h
+      - name: compilar
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src vcfg-build:oo054-llvm18 bash -ec '
+            TC=$OO_PS4_TOOLCHAIN; SDK=/opt/goldhen-sdk; mkdir -p out
+            touch classic/source/git_ver.h
+            clang --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -O0 -isysroot $TC -isystem $TC/include -I$SDK/include -Iclassic/source \
+              -D__PS4__=1 -D__OPENORBIS__=1 -D__FINAL__=1 -D_BSD_SOURCE=1 -D__BSD_VISIBLE=1 -c probe/fgblend.c -o out/fgblend.o
+            ld.lld -m elf_x86_64 -pie -e _init --script $TC/link.x --eh-frame-hdr -L$TC/lib -L$SDK $SDK/build/crtprx.o out/fgblend.o \
+              -lSceLibcInternal -lSceGnmDriver -lSceVideoOut -lGoldHEN_Hook -lkernel -o out/fgblend.elf
+            cd out && $TC/bin/linux/create-fself -in=fgblend.elf -out=fgblend.oelf -lib=fgblend.prx --paid 0x3800000000000011'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fgblend
+          path: out/fgblend.prx
