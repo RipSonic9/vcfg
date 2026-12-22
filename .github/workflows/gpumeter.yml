@@ -12,7 +12,7 @@ jobs:
           docker run --rm -v "$PWD:/src" -w /src vcfg-build:oo054-llvm18 bash -ec '
             TC=$OO_PS4_TOOLCHAIN; SDK=/opt/goldhen-sdk; mkdir -p out
             touch classic/source/git_ver.h
-            clang --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -O2 -isysroot $TC -isystem $TC/include -I$SDK/include -Iclassic/source \
+            clang --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -O0 -isysroot $TC -isystem $TC/include -I$SDK/include -Iclassic/source \
               -D__PS4__=1 -D__OPENORBIS__=1 -D__FINAL__=1 -D_BSD_SOURCE=1 -D__BSD_VISIBLE=1 -c probe/gpumeter.c -o out/gpumeter.o
             ld.lld -m elf_x86_64 -pie -e _init --script $TC/link.x --eh-frame-hdr -L$TC/lib -L$SDK $SDK/build/crtprx.o out/gpumeter.o \
               -lSceLibcInternal -lSceGnmDriver -lGoldHEN_Hook -lkernel -o out/gpumeter.elf
