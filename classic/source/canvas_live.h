@@ -833,11 +833,17 @@ static int cv_gov_c236_route(void)
     return 0;
 #endif
 }
+/* EXPERIMENTO (modificado em 2026-12): no Miles Morales (CUSA17722) o tier 2 (CHEAP) fica liberado mesmo sem os
+   vetores do jogo, para o governador tentar um passo mais leve antes de desligar o FG. Outros jogos: sem mudanca. */
+static int cv_gov_nocheap(void)
+{
+    return cv_gov_no_vec() && !cv_title_token("CUSA17722", 9u, g_title_id);
+}
 /* the next cheaper tier this mode has, or the same tier when there is none: pc-lite has full and off only, route 0
    (no confirmed game vectors) has 0 -> 1 -> off, and off is a tier for the late-frame rule only at 60 fps / pc-lite */
 static uint32_t cv_gov_cheaper(uint32_t t)
 {
-    uint32_t cheap = g_cv_lite >= 3 ? CV_GOV_FULL : cv_gov_no_vec() ? CV_GOV_LITE : CV_GOV_CHEAP;
+    uint32_t cheap = g_cv_lite >= 3 ? CV_GOV_FULL : cv_gov_nocheap() ? CV_GOV_LITE : CV_GOV_CHEAP;
     if (t < cheap) return t + 1u;
     if (t >= CV_GOV_OFF) return t;
     return (cv_gov_is60 || g_cv_lite >= 3) ? (uint32_t)CV_GOV_OFF : cheap;
@@ -847,7 +853,7 @@ static uint32_t cv_gov_dearer(uint32_t t)
 {
     if (t == CV_GOV_OFF && g_cv_lite >= 3) return CV_GOV_FULL;
     if (t == CV_GOV_OFF && cv_gov_no_vec()) return CV_GOV_LITE;
-    if (t == CV_GOV_CHEAP && cv_gov_no_vec()) return CV_GOV_LITE;
+    if (t == CV_GOV_CHEAP && cv_gov_nocheap()) return CV_GOV_LITE;
     return t > CV_GOV_FULL ? t - 1u : t;
 }
 /* the motion source of the finished frame: 0 the own flow, 1 anything else (game vectors, pc-lite, c2). A trial or a
@@ -875,7 +881,7 @@ static void cv_gov_route(uint32_t r)
         cv_gov_bound = 0u; cv_gov_clear_win(); cv_gov_busy_clear();
         lg("CANVAS: budget governor: no game vectors: back to the 2.36 tier (tier %u was decided on the vector route, "
            "never measured on the 2.36 tier)\n", prev);
-    } else if (cv_gov_no_vec() && cv_gov_tier == CV_GOV_CHEAP) {
+    } else if (cv_gov_nocheap() && cv_gov_tier == CV_GOV_CHEAP) {
         cv_gov_tier = CV_GOV_LITE;
         cv_gov_bound = 0u; cv_gov_clear_win(); cv_gov_busy_clear();
         lg("CANVAS: budget governor: no game vectors: tier 2 -> 1 (CHEAP disabled without game vectors)\n");
@@ -939,7 +945,7 @@ static void cv_gov_sample(uint64_t now, uint32_t dt_us, uint32_t gpu_us, uint32_
     uint32_t p25 = 0u, med = cv_gov_med24(cv_gov_dt, &p25), gpu_med = cv_gov_med24(cv_gov_gpu, 0);
     uint32_t was60 = cv_gov_is60;
     if (p25 < (CV_GOV_VB_US * 3u) / 2u) cv_gov_is60 = 1u;
-    else if (cv_gov_tier >= (cv_gov_no_vec() ? CV_GOV_LITE : CV_GOV_CHEAP) && p25 >= (CV_GOV_VB_US * 7u) / 4u) cv_gov_is60 = 0u;
+    else if (cv_gov_tier >= (cv_gov_nocheap() ? CV_GOV_LITE : CV_GOV_CHEAP) && p25 >= (CV_GOV_VB_US * 7u) / 4u) cv_gov_is60 = 0u;
     if (cv_gov_is60 != was60) {   /* the game's own rate changed: frames of the old rate do not count */
         /* a measurement, trial or probe across the change would compare periods of two different rates: it is
            cancelled, the tier it started from works again and the windows are collected anew (review) */
