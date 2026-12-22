@@ -1,4 +1,4 @@
-/* fgblend etapa 1: testa o shader de mistura, reserva o quadro extra e mede o custo. NAO exibe nada ainda. */
+/* fgblend etapa 2: registra um quadro extra, mistura os dois anteriores e alterna a exibicao no flip. */
 #include <Common.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -29,6 +29,7 @@ s32 sceVideoOutRegisterBuffers(s32 handle, s32 start, void *const *addr, s32 num
 HOOK_INIT(sceGnmSubmitAndFlipCommandBuffers);
 HOOK_INIT(sceGnmSubmitAndFlipCommandBuffersForWorkload);
 HOOK_INIT(sceVideoOutRegisterBuffers);
+s32 sceVideoOutUnregisterBuffers(s32 handle, s32 group);
 
 #define MB (1u << 20)
 #define CODE_AT (19u * MB)
@@ -39,6 +40,7 @@ static VoAttr g_attr;
 static u32 g_phase, g_flips, g_samples, g_done, g_tested, g_prev = ~0u, g_prev2 = ~0u, g_bytes;
 static u64 g_first, g_start, g_ticks, g_sent;
 static int g_inside;
+static int g_mid_index = -1, g_mid_registered;
 #define RING_DW 16384u
 static u32 *g_ring, g_wptr, g_vq;
 
@@ -154,22 +156,23 @@ static int self_test(void)
     return bad == 0;
 }
 
-static void work(u32 index)
+static int work(u32 index)
 {
-    if (g_done || !g_mem) return;
+    if (g_done || !g_mem) return 0;
     u64 now = sceKernelGetProcessTime();
     if (!g_first) { g_first = now; out("primeiro flip; comeco em 90 s\n"); }
     u32 a = g_prev2, b = g_prev;
     g_prev2 = g_prev; g_prev = index;
-    if (now - g_first < 90000000ull) return;
+    if (now - g_first < 90000000ull) return 0;
     if (!g_tested) {
         g_tested = 1;
         if (!map_queue() || !self_test()) { g_done = 1; out("FIM (falhou)\n"); }
         g_start = sceKernelGetProcessTime();
-        return;
+        return 0;
     }
     u64 t = now - g_start;
     int on = g_phase & 1u;
+    int show_mid = 0;
     if (on && g_extra && a < 16u && b < 16u && g_bufs[a] && g_bufs[b]) {
         if (*busy_flag() == 1) {
             if (now - g_sent > 5000000ull) { out("a fila nao respondeu\n"); g_done = 1; }
@@ -178,6 +181,8 @@ static void work(u32 index)
             u32 fmt = (u32)g_attr.format;
             u32 mask = (fmt >> 24) == 0x88u ? 0x5FF7FDFFu : 0x7F7F7F7Fu;   /* 10 bits ou 8 bits */
             send(g_bufs[a], g_bufs[b], g_extra, g_bytes, mask);
+            for (int i = 0; i < 50 && *busy_flag() == 1; i++) sceKernelUsleep(100);
+            if (*busy_flag() == 2) show_mid = g_mid_registered;
         }
     }
     if (t > 2000000ull) g_flips++;
@@ -189,6 +194,7 @@ static void work(u32 index)
         g_flips = g_samples = 0; g_ticks = 0; g_start = now;
         if (++g_phase >= 4u) { out("FIM\n"); g_done = 1; }
     }
+    return show_mid;
 }
 
 static s32 __attribute__((force_align_arg_pointer)) sceVideoOutRegisterBuffers_hook(s32 handle, s32 start,
@@ -205,6 +211,21 @@ static s32 __attribute__((force_align_arg_pointer)) sceVideoOutRegisterBuffers_h
         out("buffers: inicio %d qtd %d formato 0x%08x tiling %d %ux%u pitch %u\n",
             start, num, (u32)attr->format, attr->tiling, attr->width, attr->height, attr->pitch);
         for (s32 i = 0; i < num; i++) out("  buffer %d: %p\n", start + i, addr[i]);
+        if (g_extra && !g_mid_registered && start + num < 16) {
+            s32 base = start + num;
+            void *ext[1] = { g_extra };
+            s32 rr = HOOK_CONTINUE(sceVideoOutRegisterBuffers,
+                s32 (*)(s32, s32, void *const *, s32, const VoAttr *),
+                handle, base, ext, 1, attr);
+            if (rr >= 0) {
+                g_mid_index = start + num;
+                g_mid_registered = 1;
+                g_bufs[g_mid_index] = g_extra;
+                out("extra buffer registrado: indice %d resultado 0x%08x\n", g_mid_index, (u32)rr);
+            } else {
+                out("extra buffer rejeitado: 0x%08x\n", (u32)rr);
+            }
+        }
     }
     return r;
 }
@@ -212,10 +233,11 @@ static s32 __attribute__((force_align_arg_pointer)) sceVideoOutRegisterBuffers_h
 static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBuffers_hook(u32 count, void *dcb[], u32 *dcbSz, void *ccb[], u32 *ccbSz, u32 handle, u32 index, u32 mode, s64 arg)
 {
     int mine = !g_inside;
-    if (mine) { g_inside = 1; work(index); }
+    int show_mid = 0;
+    if (mine) { g_inside = 1; show_mid = work(index); }
     s32 r = HOOK_CONTINUE(sceGnmSubmitAndFlipCommandBuffers,
         s32 (*)(u32, void **, u32 *, void **, u32 *, u32, u32, u32, s64),
-        count, dcb, dcbSz, ccb, ccbSz, handle, index, mode, arg);
+        count, dcb, dcbSz, ccb, ccbSz, handle, show_mid ? (u32)g_mid_index : index, mode, arg);
     if (mine) g_inside = 0;
     return r;
 }
@@ -224,10 +246,11 @@ static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBu
                                                              u32 *ccbSz, u32 handle, u32 index, u32 mode, s64 arg)
 {
     int mine = !g_inside;
-    if (mine) { g_inside = 1; work(index); }
+    int show_mid = 0;
+    if (mine) { g_inside = 1; show_mid = work(index); }
     s32 r = HOOK_CONTINUE(sceGnmSubmitAndFlipCommandBuffersForWorkload,
         s32 (*)(u32, u32, void **, u32 *, void **, u32 *, u32, u32, u32, s64),
-        wl, count, dcb, dcbSz, ccb, ccbSz, handle, index, mode, arg);
+        wl, count, dcb, dcbSz, ccb, ccbSz, handle, show_mid ? (u32)g_mid_index : index, mode, arg);
     if (mine) g_inside = 0;
     return r;
 }
