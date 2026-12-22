@@ -36,6 +36,7 @@ static u8 *g_mem;
 static u32 g_level, g_slot, g_flips, g_samples, g_done;
 static u64 g_first, g_level_start, g_ticks;
 static int g_inside;
+static void out(const char *fmt, ...);
 #define RING_DW 16384u
 static u32 *g_ring;            /* 64 KB em 17 MB do bloco */
 static u32 g_wptr, g_vq;
