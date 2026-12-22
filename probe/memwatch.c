@@ -13,12 +13,6 @@ attr_public const char *g_pluginDesc = "observa reservas de memoria";
 attr_public const char *g_pluginAuth = "teste";
 attr_public u32 g_pluginVersion = 0x00000100;
 
-/* declaracoes sem prototipo para nao brigar com os headers */
-s32 sceKernelAllocateDirectMemory();
-s32 sceKernelAllocateMainDirectMemory();
-s32 sceKernelMapDirectMemory();
-s32 sceKernelMapNamedDirectMemory();
-s32 sceKernelAvailableDirectMemorySize();
 size_t sceKernelGetDirectMemorySize();
 
 HOOK_INIT(sceKernelAllocateDirectMemory);
@@ -51,7 +45,9 @@ static u32 livre(void)
 {
     off_t p = 0;
     size_t s = 0;
-    if (sceKernelAvailableDirectMemorySize((off_t)0, (off_t)sceKernelGetDirectMemorySize(), (size_t)0x4000, &p, &s) != 0) return 0;
+    /* o header do OpenOrbis declara os dois ultimos errado: sao ponteiros */
+    s32 (*avail)(off_t, off_t, size_t, off_t *, size_t *) = (s32 (*)(off_t, off_t, size_t, off_t *, size_t *))(void *)sceKernelAvailableDirectMemorySize;
+    if (avail((off_t)0, (off_t)sceKernelGetDirectMemorySize(), (size_t)0x4000, &p, &s) != 0) return 0;
     return (u32)(s >> 10);
 }
 
