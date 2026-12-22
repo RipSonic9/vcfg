@@ -1,4 +1,4 @@
-/* NegativeFG: um flip nosso antes de cada flip do jogo (30 -> 60). Por enquanto o quadro e rosa/verde. EXPERIMENTAL. */
+/* NegativeFG degrau 1: antes de cada flip do jogo mostra uma COPIA do quadro anterior, com uma marca rosa. EXPERIMENTAL. */
 #include <Common.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -22,6 +22,8 @@ s32 sceGnmSubmitAndFlipCommandBuffersForWorkload(u32 wl, u32 count, void *dcb[],
                                                  u32 handle, u32 index, u32 mode, s64 arg);
 s32 sceVideoOutSubmitFlip(s32 handle, s32 index, s32 mode, s64 arg);
 s32 sceVideoOutSetFlipRate(s32 handle, s32 rate);
+s32 sceGnmMapComputeQueue(u32 pipe, u32 queue, u32 *ring, u32 ring_dw, u32 *rptr);
+void sceGnmDingDong(u32 vqueue, u32 next_dw);
 typedef s32 (*map_system_fn)(void **, size_t, s32, s32, const char *);
 
 HOOK_INIT(sceKernelAllocateDirectMemory);
@@ -36,6 +38,7 @@ HOOK_INIT(sceGnmSubmitAndFlipCommandBuffersForWorkload);
 #define FRAME_LEN (8ull * 1024ull * 1024ull)
 
 static map_system_fn g_map_system;
+static u8 *g_extra_mem;
 static off_t g_shaved_phys;
 static int g_shaved, g_extra_index = -1, g_tried, g_inside;
 static s32 g_handle, g_next_index;
@@ -43,6 +46,12 @@ static VoAttr g_attr;
 static u64 g_first;
 static u32 g_flips, g_phase, g_errors;
 static u64 g_phase_start;
+#define RING_DW 16384u
+static u8 *g_bufs[16];
+static u32 g_copy_len, g_prev = ~0u, g_wptr, g_vq, g_copies, g_timeouts;
+static u32 *g_ring;
+static volatile u32 *g_flag;
+static u64 g_wait_us;
 static s32 g_rate, g_last_error;
 
 static u32 g_lines;
@@ -110,6 +119,13 @@ static s32 __attribute__((force_align_arg_pointer)) sceVideoOutRegisterBuffers_h
         s32 (*)(s32, s32, void *const *, s32, const VoAttr *), handle, start, addr, num, attr);
     if (r >= 0 && attr) {
         g_handle = handle; g_attr = *attr; g_next_index = start + num;
+        if (addr && start >= 0 && start + num <= 16) {
+            for (s32 i = 0; i < num; i++) g_bufs[start + i] = (u8 *)addr[i];
+            if (num > 1) {
+                u64 d = (u64)(uintptr_t)addr[1] - (u64)(uintptr_t)addr[0];
+                if (d > 0 && d <= FRAME_LEN) g_copy_len = (u32)d;
+            }
+        }
         out("jogo registrou %d buffers, formato 0x%08x\n", num, (u32)attr->format);
     }
     return r;
@@ -128,6 +144,7 @@ static void make_frame(void)
         s32 (*)(void **, size_t, s32, s32, off_t, size_t), &p, FRAME_LEN, 0x33, 0, phys, 0x10000);
     out("quadro extra, map: 0x%08x %p\n", r, p);
     if (r != 0) return;
+    g_extra_mem = (u8 *)p;
     u32 *px = (u32 *)p;       /* 10 bits: rosa e verde */
     for (u32 i = 0; i < FRAME_LEN / 4u; i++) px[i] = ((i >> 14) & 1u) ? 0xFFF003FFu : 0xC00FFC00u;
     __sync_synchronize();
@@ -151,24 +168,89 @@ static void set_rate(s32 rate)
     out("flip rate %d: 0x%08x\n", rate, r);
 }
 
+/* fila assincrona + 1 MB de system pro anel */
+static void make_queue(void)
+{
+    void *m = 0;
+    if (!g_map_system) { out("sem system memory\n"); return; }
+    s32 r = g_map_system(&m, 1024u * 1024u, 0x33, 0, "nfg_anel");
+    out("anel: 0x%08x %p\n", r, m);
+    if (r != 0) return;
+    memset(m, 0, 1024u * 1024u);
+    u8 *base = (u8 *)(((uintptr_t)m + 0xFFFFu) & ~(uintptr_t)0xFFFFu);
+    g_ring = (u32 *)base;
+    u32 *rptr = (u32 *)(base + 0x20000);
+    g_flag = (volatile u32 *)(base + 0x21000);
+    for (u32 pipe = 0; pipe < 7u; pipe++)
+        for (u32 q = 0; q < 8u; q++) {
+            r = sceGnmMapComputeQueue(pipe, q, g_ring, RING_DW, rptr);
+            if (r > 0) { g_vq = (u32)r; out("fila: pipe %u queue %u\n", pipe, q); return; }
+        }
+    out("nenhuma fila livre 0x%08x\n", r);
+}
+
+static u32 *dma(u32 *p, u32 control, u64 src, u64 dst, u32 bytes)
+{
+    *p++ = 0xC0055000u; *p++ = control;
+    *p++ = (u32)src; *p++ = (u32)(src >> 32);
+    *p++ = (u32)dst; *p++ = (u32)(dst >> 32);
+    *p++ = bytes;
+    return p;
+}
+
+/* a GPU copia o quadro e pinta 64 KB de rosa no comeco; espera ate 5 ms */
+static int copy_frame(const u8 *from)
+{
+    if (!g_vq || *g_flag == 1) return 0;
+    u32 d[128], *p = d;
+    u64 src = (u64)(uintptr_t)from, dst = (u64)(uintptr_t)g_extra_mem;
+    for (u32 done = 0; done < g_copy_len; done += 0x100000u) {
+        u32 n = g_copy_len - done > 0x100000u ? 0x100000u : g_copy_len - done;
+        p = dma(p, 0x80000000u, src + done, dst + done, n);
+    }
+    p = dma(p, 0xC0000000u, 0xFFF003FFu, dst, 0x10000u);   /* marca rosa */
+    u64 f = (u64)(uintptr_t)g_flag;
+    *p++ = 0xC0033700u; *p++ = 0x00100500u; *p++ = (u32)f; *p++ = (u32)(f >> 32); *p++ = 2;
+    u32 n = (u32)(p - d);
+    if (g_wptr + n > RING_DW) {
+        while (g_wptr < RING_DW) g_ring[g_wptr++] = 0xFFFF1000u;
+        g_wptr = 0;
+    }
+    memcpy(g_ring + g_wptr, d, n * 4u);
+    g_wptr = (g_wptr + n) % RING_DW;
+    *g_flag = 1;
+    __sync_synchronize();
+    u64 t0 = sceKernelGetProcessTime();
+    sceGnmDingDong(g_vq, g_wptr);
+    while (*g_flag != 2 && sceKernelGetProcessTime() - t0 < 5000u) sceKernelUsleep(100);
+    g_wait_us += sceKernelGetProcessTime() - t0;
+    if (*g_flag != 2) { g_timeouts++; return 0; }
+    g_copies++;
+    return 1;
+}
+
 /* chamado antes de cada flip do jogo. Fases de 10 s: fases impares = ligado */
-static void pace(u32 mode, s64 arg)
+static void pace(u32 index, u32 mode, s64 arg)
 {
     u64 now = sceKernelGetProcessTime();
     if (!g_first) { g_first = now; out("primeiro flip; comeco em 60 s\n"); }
     u64 t = now - g_first;
-    if (!g_tried && t > 30000000ull && g_next_index > 0 && g_next_index < 16) { g_tried = 1; make_frame(); }
-    if (g_extra_index < 0 || t < 60000000ull || g_phase >= 6u) return;
-    if (!g_phase_start) { g_phase_start = now; out("fase 0 (desligado)\n"); }
+    u32 prev = g_prev;
+    g_prev = index;
+    if (!g_tried && t > 30000000ull && g_next_index > 0 && g_next_index < 16) { g_tried = 1; make_frame(); make_queue(); }
+    if (g_extra_index < 0 || !g_vq || !g_copy_len || t < 60000000ull || g_phase >= 6u) return;
+    if (!g_phase_start) { g_phase_start = now; out("fase 0 (desligado), copia de %u KB\n", g_copy_len >> 10); }
     g_flips++;
     if (now - g_phase_start >= 10000000ull) {
-        out("fase %u (%s): jogo %.1f fps, erros de flip %u (ultimo 0x%08x)\n", g_phase, (g_phase & 1u) ? "LIGADO" : "desligado",
-            g_flips / ((double)(now - g_phase_start) / 1000000.0), g_errors, g_last_error);
-        g_flips = g_errors = 0; g_phase_start = now; g_phase++;
+        out("fase %u (%s): jogo %.1f fps, copias %u, espera media %.2f ms, atrasos %u, erros de flip %u (0x%08x)\n",
+            g_phase, (g_phase & 1u) ? "LIGADO" : "desligado",
+            g_flips / ((double)(now - g_phase_start) / 1000000.0), g_copies,
+            g_copies + g_timeouts ? g_wait_us / 1000.0 / (g_copies + g_timeouts) : 0.0, g_timeouts, g_errors, g_last_error);
+        g_flips = g_errors = g_copies = g_timeouts = 0; g_wait_us = 0; g_phase_start = now; g_phase++;
         if (g_rate != 0) set_rate((g_phase & 1u) && g_phase < 6u ? 0 : g_rate);
         if (g_phase >= 6u) { out("FIM\n"); return; }
     }
-    if (g_phase & 1u) {
+    if ((g_phase & 1u) && prev < 16u && prev != index && g_bufs[prev] && copy_frame(g_bufs[prev])) {
         s32 r = sceVideoOutSubmitFlip(g_handle, g_extra_index, mode ? (s32)mode : 1, arg);
         if (r < 0) { g_errors++; g_last_error = r; }
     }
@@ -178,7 +260,7 @@ static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBu
         u32 *dcbSz, void *ccb[], u32 *ccbSz, u32 handle, u32 index, u32 mode, s64 arg)
 {
     int mine = !g_inside;
-    if (mine) { g_inside = 1; pace(mode, arg); }
+    if (mine) { g_inside = 1; pace(index, mode, arg); }
     s32 r = HOOK_CONTINUE(sceGnmSubmitAndFlipCommandBuffers,
         s32 (*)(u32, void **, u32 *, void **, u32 *, u32, u32, u32, s64),
         count, dcb, dcbSz, ccb, ccbSz, handle, index, mode, arg);
@@ -190,7 +272,7 @@ static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBu
         void *dcb[], u32 *dcbSz, void *ccb[], u32 *ccbSz, u32 handle, u32 index, u32 mode, s64 arg)
 {
     int mine = !g_inside;
-    if (mine) { g_inside = 1; pace(mode, arg); }
+    if (mine) { g_inside = 1; pace(index, mode, arg); }
     s32 r = HOOK_CONTINUE(sceGnmSubmitAndFlipCommandBuffersForWorkload,
         s32 (*)(u32, u32, void **, u32 *, void **, u32 *, u32, u32, u32, s64),
         wl, count, dcb, dcbSz, ccb, ccbSz, handle, index, mode, arg);
