@@ -427,7 +427,7 @@ static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitCommandBuffersFo
 
 static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitDone_hook(void)
 {
-    in_order("SubmitDone");
+    /* v12: nao segura o SubmitDone; so o proximo desenho precisa esperar o flip */
     return HOOK_CONTINUE(sceGnmSubmitDone, s32 (*)(void));
 }
 
@@ -471,7 +471,7 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
 {
     (void)argc; (void)argv;
     g_t0 = sceKernelGetProcessTime();
-    out("--- NegativeFG v11 ---\n");
+    out("--- NegativeFG v12 ---\n");
     if (sceKernelDlsym(0x2001, "sceKernelMapNamedSystemFlexibleMemory", (void **)&g_map_system) != 0) g_map_system = 0;
     HOOK32(sceKernelAllocateDirectMemory);
     HOOK32(sceKernelMapDirectMemory);
