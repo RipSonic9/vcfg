@@ -271,7 +271,9 @@ static void make_blend(void)
 
 typedef struct { void *dcb[20], *ccb[20]; u32 dsz[20], csz[20]; u32 count; } Subs;
 
-static u64 g_gpu_us, g_blend_us;
+static u64 g_gpu_us, g_blend_us, g_hold_us;
+static volatile u32 g_job, g_done_job;
+static struct { u32 index, prev, mode; s64 arg; u32 *tail; } g_j;
 
 /* espera a CPU ver o numero; devolve 0 se passar do limite */
 static int wait_cpu(volatile u32 *at, u32 value, u32 limit_us, u64 *acc)
@@ -282,26 +284,65 @@ static int wait_cpu(volatile u32 *at, u32 value, u32 limit_us, u64 *acc)
     return *at == value;
 }
 
+/* thread: espera o desenho, mistura, mostra o nosso e SO ENTAO solta o flip do jogo */
+static void *worker(void *unused)
+{
+    (void)unused;
+    while (1) {
+        u32 seq = g_job;
+        if (seq == g_done_job) { sceKernelUsleep(100); continue; }
+        __sync_synchronize();
+        int say = seq <= 3u;
+        if (wait_cpu(g_fence_a, seq, 100000u, &g_gpu_us)) {
+            u32 d[256], *p = blend(d, g_bufs[g_j.prev], g_bufs[g_j.index], g_extra_mem, g_copy_len & ~1023u, 0x5FF7FDFFu);
+            u64 fb = (u64)(uintptr_t)g_fence_b;
+            *p++ = 0xC0033700u; *p++ = 0x00100500u; *p++ = (u32)fb; *p++ = (u32)(fb >> 32); *p++ = seq;
+            ring_push(d, (u32)(p - d));
+            if (wait_cpu(g_fence_b, seq, 20000u, &g_blend_us)) {
+                s32 f = sceVideoOutSubmitFlip(g_handle, g_extra_index, g_j.mode ? (s32)g_j.mode : 1, g_j.arg);
+                if (f < 0) { g_errors++; g_last_error = f; }
+                g_copies++;
+            } else { out("a mistura nao voltou\n"); g_stop = 1; }
+        } else { out("a GPU nao avisou que terminou\n"); g_stop = 1; }
+        void *t[1] = { g_j.tail };
+        u32 sz[1] = { 256u };
+        s32 r = HOOK_CONTINUE(sceGnmSubmitAndFlipCommandBuffers,
+            s32 (*)(u32, void **, u32 *, void **, u32 *, u32, u32, u32, s64),
+            1u, t, sz, 0, 0, (u32)g_handle, g_j.index, g_j.mode, g_j.arg);
+        if (r != 0) { g_errors++; g_last_error = r; g_stop = 1; }
+        if (say) out("thread: quadro %u solto 0x%08x\n", seq, r);
+        g_done_job = seq;
+    }
+    return 0;
+}
+
 /* chamado antes de cada flip do jogo (20 s ligado, aos 90 s).
    1) entrega o desenho do jogo SEM o flip, 2) espera a GPU, 3) mistura e mostra o nosso,
    4) deixa o hook soltar o pacote de flip original, com o mesmo indice. */
 static int pace(u32 index, u32 mode, s64 arg, u32 count, void *dcb[], u32 *dcbSz, void *ccb[], u32 *ccbSz, Subs *n)
 {
     u64 now = sceKernelGetProcessTime();
+    if (g_job != g_done_job) {                          /* o anterior ainda nao saiu: segura o jogo */
+        while (g_job != g_done_job && sceKernelGetProcessTime() - now < 300000ull) sceKernelUsleep(100);
+        g_hold_us += sceKernelGetProcessTime() - now;
+        if (g_job != g_done_job) { out("a thread travou\n"); g_stop = 1; }
+    }
     if (!g_first) { g_first = now; out("primeiro flip; ligo aos 90 s\n"); }
     u64 t = now - g_first;
     u32 prev = g_prev;
     g_prev = index;
     if (!g_tried && t > 30000000ull && g_next_index > 0 && g_next_index < 16) {
         g_tried = 1; make_frame(); make_queue(); make_blend();
+        OrbisPthread th;
+        out("thread: 0x%08x\n", scePthreadCreate(&th, 0, worker, 0, "nfg_flip"));
     }
     if (g_extra_index < 0 || !g_code || !g_copy_len || t < 90000000ull || g_phase) return 0;
     if (!g_phase_start) { g_phase_start = now; out("LIGADO por 20 s\n"); }
     g_flips++;
     if (now - g_phase_start >= 20000000ull || g_stop) {
-        out("resumo: jogo %.1f fps, misturas %u, espera GPU %.2f ms, mistura %.2f ms, flip estranho %u, erros %u (0x%08x)\n",
+        out("resumo: jogo %.1f fps, misturas %u, espera GPU %.2f ms, mistura %.2f ms, jogo segurado %.2f ms, flip estranho %u, erros %u (0x%08x)\n",
             g_flips / ((double)(now - g_phase_start) / 1000000.0), g_copies,
-            g_copies ? g_gpu_us / 1000.0 / g_copies : 0.0, g_copies ? g_blend_us / 1000.0 / g_copies : 0.0,
+            g_copies ? g_gpu_us / 1000.0 / g_copies : 0.0, g_copies ? g_blend_us / 1000.0 / g_copies : 0.0, g_copies ? g_hold_us / 1000.0 / g_copies : 0.0,
             g_bad_tail, g_errors, g_last_error);
         g_phase = 1; out("FIM, tudo desligado\n"); return 0;
     }
@@ -337,22 +378,11 @@ static int pace(u32 index, u32 mode, s64 arg, u32 count, void *dcb[], u32 *dcbSz
     if (say) out("entregue: 0x%08x\n", r);
     if (r != 0) { g_errors++; g_last_error = r; g_stop = 1; return 0; }   /* nada foi entregue: flip normal */
 
-    /* daqui em diante o desenho ja foi: o hook tem que soltar SO o pacote de flip */
-    n->dcb[0] = tail; n->dsz[0] = 64u * 4u; n->ccb[0] = 0; n->csz[0] = 0; n->count = 1;
-
-    if (!wait_cpu(g_fence_a, seq, 100000u, &g_gpu_us)) { out("a GPU nao avisou que terminou (a=%u)\n", *g_fence_a); g_stop = 1; return 1; }
-    if (say) out("desenho pronto\n");
-
-    u32 d[256], *p = blend(d, g_bufs[prev], g_bufs[index], g_extra_mem, g_copy_len & ~1023u, 0x5FF7FDFFu);
-    u64 fb = (u64)(uintptr_t)g_fence_b;
-    *p++ = 0xC0033700u; *p++ = 0x00100500u; *p++ = (u32)fb; *p++ = (u32)(fb >> 32); *p++ = seq;
-    ring_push(d, (u32)(p - d));
-    if (!wait_cpu(g_fence_b, seq, 20000u, &g_blend_us)) { out("a mistura nao voltou\n"); g_stop = 1; return 1; }
-
-    s32 f = sceVideoOutSubmitFlip(g_handle, g_extra_index, mode ? (s32)mode : 1, arg);
-    if (f < 0) { g_errors++; g_last_error = f; }
-    if (say) out("nosso flip: 0x%08x\n", f);
-    g_copies++;
+    /* o desenho ja foi; a thread cuida do resto e o hook NAO chama o flip original */
+    g_j.index = index; g_j.prev = prev; g_j.mode = mode; g_j.arg = arg; g_j.tail = tail;
+    (void)n;
+    __sync_synchronize();
+    g_job = seq;
     return 1;
 }
 
@@ -360,30 +390,32 @@ static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBu
         u32 *dcbSz, void *ccb[], u32 *ccbSz, u32 handle, u32 index, u32 mode, s64 arg)
 {
     Subs n;
-    int mine = !g_inside, ours = 0;
-    if (mine) { g_inside = 1; ours = pace(index, mode, arg, count, dcb, dcbSz, ccb, ccbSz, &n); }
-    s32 r = HOOK_CONTINUE(sceGnmSubmitAndFlipCommandBuffers,
+    int mine = !g_inside;
+    if (mine) {
+        g_inside = 1;
+        int taken = pace(index, mode, arg, count, dcb, dcbSz, ccb, ccbSz, &n);
+        g_inside = 0;
+        if (taken) return 0;          /* a thread solta o flip */
+    }
+    return HOOK_CONTINUE(sceGnmSubmitAndFlipCommandBuffers,
         s32 (*)(u32, void **, u32 *, void **, u32 *, u32, u32, u32, s64),
-        ours ? n.count : count, ours ? n.dcb : dcb, ours ? n.dsz : dcbSz,
-        ours && ccb ? n.ccb : ccb, ours && ccbSz ? n.csz : ccbSz, handle, index, mode, arg);
-    if (ours && g_copies <= 3u) out("flip do jogo: 0x%08x\n", r);
-    if (mine) g_inside = 0;
-    return r;
+        count, dcb, dcbSz, ccb, ccbSz, handle, index, mode, arg);
 }
 
 static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBuffersForWorkload_hook(u32 wl, u32 count, void *dcb[],
         u32 *dcbSz, void *ccb[], u32 *ccbSz, u32 handle, u32 index, u32 mode, s64 arg)
 {
     Subs n;
-    int mine = !g_inside, ours = 0;
-    if (mine) { g_inside = 1; ours = pace(index, mode, arg, count, dcb, dcbSz, ccb, ccbSz, &n); }
-    s32 r = HOOK_CONTINUE(sceGnmSubmitAndFlipCommandBuffersForWorkload,
+    int mine = !g_inside;
+    if (mine) {
+        g_inside = 1;
+        int taken = pace(index, mode, arg, count, dcb, dcbSz, ccb, ccbSz, &n);
+        g_inside = 0;
+        if (taken) return 0;          /* a thread solta o flip */
+    }
+    return HOOK_CONTINUE(sceGnmSubmitAndFlipCommandBuffersForWorkload,
         s32 (*)(u32, u32, void **, u32 *, void **, u32 *, u32, u32, u32, s64),
-        wl, ours ? n.count : count, ours ? n.dcb : dcb, ours ? n.dsz : dcbSz,
-        ours && ccb ? n.ccb : ccb, ours && ccbSz ? n.csz : ccbSz, handle, index, mode, arg);
-    if (ours && g_copies <= 3u) out("flip do jogo: 0x%08x\n", r);
-    if (mine) g_inside = 0;
-    return r;
+        wl, count, dcb, dcbSz, ccb, ccbSz, handle, index, mode, arg);
 }
 
 s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, const char *argv[])
