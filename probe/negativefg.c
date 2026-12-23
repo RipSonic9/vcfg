@@ -312,7 +312,17 @@ static u32 *arm_blend(const u8 *older, const u8 *newer, u32 *gfx_bytes)
     return g;
 }
 
-typedef struct { void *dcb[20], *ccb[20]; u32 dsz[20], csz[20]; u32 count; } Subs;
+static int g_mode;
+/* /data/nfg_modo: 1 = so troca o flip, 2 = so corta o DCB, 3 = corta + mistura sem mostrar, 4 = tudo */
+static int read_mode(void)
+{
+    char c = '1';
+    int fd = open("/data/nfg_modo", O_RDONLY);
+    if (fd >= 0) { if (read(fd, &c, 1) != 1) c = '1'; close(fd); }
+    return (c >= '1' && c <= '4') ? c - '0' : 1;
+}
+
+typedef struct { void *dcb[20], *ccb[20]; u32 dsz[20], csz[20]; u32 count; int swap; } Subs;
 
 /* chamado antes de cada flip do jogo (20 s ligado, aos 90 s). Divide o ultimo DCB antes do pacote de flip (64 dwords)
    e coloca o nosso no meio, sem escrever na memoria do jogo. */
@@ -327,7 +337,7 @@ static int pace(u32 index, u32 count, void *dcb[], u32 *dcbSz, void *ccb[], u32 
         g_tried = 1; make_frame(); make_queue(); make_blend();
     }
     if (g_extra_index < 0 || !g_code || !g_copy_len || t < 90000000ull || g_phase) return 0;
-    if (!g_phase_start) { g_phase_start = now; out("LIGADO por 20 s\n"); }
+    if (!g_phase_start) { g_phase_start = now; g_mode = read_mode(); out("LIGADO por 20 s, modo %d\n", g_mode); }
     g_flips++;
     if (now - g_phase_start >= 20000000ull || g_stop) {
         out("resumo: jogo %.1f fps, misturas %u, puladas %u, flip estranho %u, erros %u (0x%08x), vigia %u\n",
@@ -337,16 +347,29 @@ static int pace(u32 index, u32 count, void *dcb[], u32 *dcbSz, void *ccb[], u32 
     if (prev >= 16u || index >= 16u || prev == index || !g_bufs[prev] || !g_bufs[index]) return 0;
     if (!count || count > 16u || !dcb || !dcbSz) return 0;
     u32 last = count - 1u, dw = dcbSz[last] / 4u;
+    n->swap = (g_mode == 1 || g_mode == 4);
+    if (g_mode == 1) {                                   /* DCB intacto, so troca o quadro mostrado */
+        for (u32 i = 0; i < count; i++) {
+            n->dcb[i] = dcb[i]; n->dsz[i] = dcbSz[i];
+            n->ccb[i] = ccb ? ccb[i] : 0; n->csz[i] = ccbSz ? ccbSz[i] : 0;
+        }
+        n->count = count;
+        if (g_copies < 3u) out("quadro %u: trocando o flip\n", g_copies);
+        g_copies++;
+        return 1;
+    }
     if (dw < 64u) { g_bad_tail++; return 0; }
     u32 *tail = (u32 *)dcb[last] + dw - 64u;
     if (tail[0] != 0xC03E1000u || (tail[1] & 0xFFFF0000u) != 0x68750000u) {
         if (!g_bad_tail++) out("flip diferente: %08x %08x\n", tail[0], tail[1]);
         return 0;
     }
-    u32 gfx_bytes = 0;
+    u32 gfx_bytes = 0, *ours = 0;
     if (g_copies < 3u) out("quadro %u: flip ok, dw=%u dcbs=%u ccb=%d\n", g_copies, dw, count, ccb != 0);
-    u32 *ours = arm_blend(g_bufs[prev], g_bufs[index], &gfx_bytes);
-    if (!ours) return 0;
+    if (g_mode >= 3) {
+        ours = arm_blend(g_bufs[prev], g_bufs[index], &gfx_bytes);
+        if (!ours) return 0;
+    }
     u32 k = 0;
     for (u32 i = 0; i < last; i++, k++) {
         n->dcb[k] = dcb[i]; n->dsz[k] = dcbSz[i];
@@ -356,7 +379,7 @@ static int pace(u32 index, u32 count, void *dcb[], u32 *dcbSz, void *ccb[], u32 
         n->dcb[k] = dcb[last]; n->dsz[k] = (dw - 64u) * 4u;
         n->ccb[k] = ccb ? ccb[last] : 0; n->csz[k] = ccbSz ? ccbSz[last] : 0; k++;
     }
-    n->dcb[k] = ours; n->dsz[k] = gfx_bytes; n->ccb[k] = 0; n->csz[k] = 0; k++;
+    if (ours) { n->dcb[k] = ours; n->dsz[k] = gfx_bytes; n->ccb[k] = 0; n->csz[k] = 0; k++; }
     n->dcb[k] = tail; n->dsz[k] = 64u * 4u; n->ccb[k] = 0; n->csz[k] = 0; k++;
     n->count = k;
     g_copies++;
@@ -379,10 +402,10 @@ static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBu
         s32 (*)(u32, void **, u32 *, void **, u32 *, u32, u32, u32, s64),
         ours ? n.count : count, ours ? n.dcb : dcb, ours ? n.dsz : dcbSz,
         ours && ccb ? n.ccb : ccb, ours && ccbSz ? n.csz : ccbSz,
-        handle, ours ? (u32)g_extra_index : index, mode, arg);
+        handle, ours && n.swap ? (u32)g_extra_index : index, mode, arg);
     if (ours && g_copies <= 3u) out("envio: 0x%08x\n", r);
-    if (ours) real_flip(index, mode, arg);
-    if (ours && g_copies <= 3u) out("flip real ok, a=%u b=%u\n", *g_fence_a, *g_fence_b);
+    if (ours && n.swap) real_flip(index, mode, arg);
+    if (ours && g_copies <= 3u) out("passou, a=%u b=%u\n", *g_fence_a, *g_fence_b);
     if (mine) g_inside = 0;
     return r;
 }
@@ -397,10 +420,10 @@ static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBu
         s32 (*)(u32, u32, void **, u32 *, void **, u32 *, u32, u32, u32, s64),
         wl, ours ? n.count : count, ours ? n.dcb : dcb, ours ? n.dsz : dcbSz,
         ours && ccb ? n.ccb : ccb, ours && ccbSz ? n.csz : ccbSz,
-        handle, ours ? (u32)g_extra_index : index, mode, arg);
+        handle, ours && n.swap ? (u32)g_extra_index : index, mode, arg);
     if (ours && g_copies <= 3u) out("envio: 0x%08x\n", r);
-    if (ours) real_flip(index, mode, arg);
-    if (ours && g_copies <= 3u) out("flip real ok, a=%u b=%u\n", *g_fence_a, *g_fence_b);
+    if (ours && n.swap) real_flip(index, mode, arg);
+    if (ours && g_copies <= 3u) out("passou, a=%u b=%u\n", *g_fence_a, *g_fence_b);
     if (mine) g_inside = 0;
     return r;
 }
