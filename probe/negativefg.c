@@ -26,12 +26,17 @@ s32 sceVideoOutSetFlipRate(s32 handle, s32 rate);
 s32 sceGnmMapComputeQueue(u32 pipe, u32 queue, u32 *ring, u32 ring_dw, u32 *rptr);
 void sceGnmDingDong(u32 vqueue, u32 next_dw);
 s32 sceGnmSubmitCommandBuffers(u32 count, void *dcb[], u32 *dcbSz, void *ccb[], u32 *ccbSz);
+s32 sceGnmSubmitCommandBuffersForWorkload(u32 wl, u32 count, void *dcb[], u32 *dcbSz, void *ccb[], u32 *ccbSz);
+s32 sceGnmSubmitDone(void);
 typedef s32 (*map_system_fn)(void **, size_t, s32, s32, const char *);
 
 HOOK_INIT(sceKernelAllocateDirectMemory);
 HOOK_INIT(sceKernelMapDirectMemory);
 HOOK_INIT(sceVideoOutRegisterBuffers);
 HOOK_INIT(sceVideoOutSetFlipRate);
+HOOK_INIT(sceGnmSubmitCommandBuffers);
+HOOK_INIT(sceGnmSubmitCommandBuffersForWorkload);
+HOOK_INIT(sceGnmSubmitDone);
 HOOK_INIT(sceGnmSubmitAndFlipCommandBuffers);
 HOOK_INIT(sceGnmSubmitAndFlipCommandBuffersForWorkload);
 
@@ -303,7 +308,7 @@ static void *worker(void *unused)
                 if (f < 0) { g_errors++; g_last_error = f; }
                 g_copies++;
             } else { out("a mistura nao voltou\n"); g_stop = 1; }
-        } else { out("a GPU nao avisou que terminou\n"); g_stop = 1; }
+        } else { out("a GPU nao avisou que terminou (quadro %u, a=%u, %u misturas)\n", seq, *g_fence_a, g_copies); g_stop = 1; }
         void *t[1] = { g_j.tail };
         u32 sz[1] = { 256u };
         s32 r = HOOK_CONTINUE(sceGnmSubmitAndFlipCommandBuffers,
@@ -386,6 +391,37 @@ static int pace(u32 index, u32 mode, s64 arg, u32 count, void *dcb[], u32 *dcbSz
     return 1;
 }
 
+/* nada do jogo passa na frente do flip que a thread ainda nao soltou */
+static void in_order(void)
+{
+    if (g_job == g_done_job) return;
+    u64 t0 = sceKernelGetProcessTime();
+    while (g_job != g_done_job && sceKernelGetProcessTime() - t0 < 300000ull) sceKernelUsleep(100);
+    g_hold_us += sceKernelGetProcessTime() - t0;
+}
+
+static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitCommandBuffers_hook(u32 count, void *dcb[], u32 *dcbSz,
+        void *ccb[], u32 *ccbSz)
+{
+    in_order();
+    return HOOK_CONTINUE(sceGnmSubmitCommandBuffers,
+        s32 (*)(u32, void **, u32 *, void **, u32 *), count, dcb, dcbSz, ccb, ccbSz);
+}
+
+static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitCommandBuffersForWorkload_hook(u32 wl, u32 count,
+        void *dcb[], u32 *dcbSz, void *ccb[], u32 *ccbSz)
+{
+    in_order();
+    return HOOK_CONTINUE(sceGnmSubmitCommandBuffersForWorkload,
+        s32 (*)(u32, u32, void **, u32 *, void **, u32 *), wl, count, dcb, dcbSz, ccb, ccbSz);
+}
+
+static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitDone_hook(void)
+{
+    in_order();
+    return HOOK_CONTINUE(sceGnmSubmitDone, s32 (*)(void));
+}
+
 static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBuffers_hook(u32 count, void *dcb[],
         u32 *dcbSz, void *ccb[], u32 *ccbSz, u32 handle, u32 index, u32 mode, s64 arg)
 {
@@ -428,12 +464,9 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
     HOOK32(sceKernelMapDirectMemory);
     HOOK32(sceVideoOutRegisterBuffers);
     HOOK32(sceVideoOutSetFlipRate);
+    HOOK32(sceGnmSubmitCommandBuffers);
+    HOOK32(sceGnmSubmitCommandBuffersForWorkload);
+    HOOK32(sceGnmSubmitDone);
     HOOK32(sceGnmSubmitAndFlipCommandBuffers);
     HOOK32(sceGnmSubmitAndFlipCommandBuffersForWorkload);
-    out("hooks ok\n");
-    return 0;
-}
-
-s32 attr_public plugin_unload(s32 argc, const char *argv[]) { (void)argc; (void)argv; return 0; }
-s32 attr_module_hidden module_start(s64 argc, const void *args) { (void)argc; (void)args; return 0; }
-s32 attr_module_hidden module_stop(s64 argc, const void *args) { (void)argc; (void)args; return 0; }
+    out("ho
