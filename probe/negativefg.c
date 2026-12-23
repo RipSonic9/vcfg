@@ -278,6 +278,7 @@ typedef struct { void *dcb[20], *ccb[20]; u32 dsz[20], csz[20]; u32 count; } Sub
 
 static u64 g_gpu_us, g_blend_us, g_hold_us;
 static volatile u32 g_job, g_done_job;
+static volatile OrbisPthread g_worker_id;
 static struct { u32 index, prev, mode; s64 arg; u32 *tail; } g_j;
 
 /* espera a CPU ver o numero; devolve 0 se passar do limite */
@@ -293,6 +294,7 @@ static int wait_cpu(volatile u32 *at, u32 value, u32 limit_us, u64 *acc)
 static void *worker(void *unused)
 {
     (void)unused;
+    g_worker_id = scePthreadSelf();
     while (1) {
         u32 seq = g_job;
         if (seq == g_done_job) { sceKernelUsleep(100); continue; }
@@ -395,6 +397,7 @@ static int pace(u32 index, u32 mode, s64 arg, u32 count, void *dcb[], u32 *dcbSz
 static void in_order(void)
 {
     if (g_job == g_done_job) return;
+    if (scePthreadSelf() == g_worker_id) return;       /* a propria thread nunca espera por ela mesma */
     u64 t0 = sceKernelGetProcessTime();
     while (g_job != g_done_job && sceKernelGetProcessTime() - t0 < 300000ull) sceKernelUsleep(100);
     g_hold_us += sceKernelGetProcessTime() - t0;
@@ -465,9 +468,6 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
     HOOK32(sceVideoOutRegisterBuffers);
     HOOK32(sceVideoOutSetFlipRate);
     HOOK32(sceGnmSubmitCommandBuffers);
-    HOOK32(sceGnmSubmitCommandBuffersForWorkload);
-    HOOK32(sceGnmSubmitDone);
-    HOOK32(sceGnmSubmitAndFlipCommandBuffers);
     HOOK32(sceGnmSubmitAndFlipCommandBuffersForWorkload);
     out("hooks ok\n");
     return 0;
