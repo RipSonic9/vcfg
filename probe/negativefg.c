@@ -192,7 +192,29 @@ static void make_queue(void)
 
 static u8 *g_code, *g_gfx;                 /* shader e pacotes do grafico */
 static volatile u32 *g_fence_a, *g_fence_b; /* a = jogo terminou, b = mistura terminou */
-static u32 g_seq, g_skips, g_bad_tail;
+static u32 g_seq, g_skips, g_bad_tail, g_rescues;
+static volatile u64 g_armed_at;
+static volatile int g_stop;
+
+/* vigia: se a GPU ficar esperando mais de 100 ms, a CPU libera a espera e desliga o teste */
+static void *watch(void *arg)
+{
+    (void)arg;
+    while (1) {
+        sceKernelUsleep(5000);
+        u32 seq = g_seq;
+        if (!seq || *g_fence_b == seq || sceKernelGetProcessTime() - g_armed_at < 100000ull) continue;
+        g_stop = 1;
+        g_rescues++;
+        out("VIGIA: travado no quadro %u, a=%u (jogo) b=%u (mistura)\n", seq, *g_fence_a, *g_fence_b);
+        *g_fence_a = seq;
+        sceKernelUsleep(100000);
+        if (*g_fence_b != seq) { out("VIGIA: mistura nao veio, liberando na marra\n"); *g_fence_b = seq; }
+        out("VIGIA: liberado\n");
+        g_armed_at = sceKernelGetProcessTime();
+    }
+    return 0;
+}
 
 static u32 *set_sh(u32 *p, u32 reg, const u32 *v, u32 n)
 {
@@ -263,6 +285,8 @@ static void make_blend(void)
     g_fence_b = (volatile u32 *)(base + 0x2040);
     g_gfx = base + 0x3000;
     g_code = base;
+    OrbisPthread th;
+    out("vigia: 0x%08x\n", scePthreadCreate(&th, 0, watch, 0, "nfg_vigia"));
 }
 
 /* monta os dois lados; devolve os pacotes do grafico (0 = nao deu) */
@@ -275,6 +299,7 @@ static u32 *arm_blend(const u8 *older, const u8 *newer, u32 *gfx_bytes)
     p = blend(p, older, newer, g_extra_mem, g_copy_len & ~1023u, 0x5FF7FDFFu);
     u64 fb = (u64)(uintptr_t)g_fence_b;
     *p++ = 0xC0033700u; *p++ = 0x00100500u; *p++ = (u32)fb; *p++ = (u32)(fb >> 32); *p++ = seq;
+    g_armed_at = sceKernelGetProcessTime();
     ring_push(d, (u32)(p - d));
 
     u32 *g = (u32 *)(g_gfx + (seq % 8u) * 256u), *q = g;
@@ -289,30 +314,27 @@ static u32 *arm_blend(const u8 *older, const u8 *newer, u32 *gfx_bytes)
 
 typedef struct { void *dcb[20], *ccb[20]; u32 dsz[20], csz[20]; u32 count; } Subs;
 
-/* chamado antes de cada flip do jogo. Divide o ultimo DCB antes do pacote de flip (64 dwords)
-   e coloca o nosso no meio, sem escrever na memoria do jogo. Fases de 20 s. */
+/* chamado antes de cada flip do jogo (20 s ligado, aos 90 s). Divide o ultimo DCB antes do pacote de flip (64 dwords)
+   e coloca o nosso no meio, sem escrever na memoria do jogo. */
 static int pace(u32 index, u32 count, void *dcb[], u32 *dcbSz, void *ccb[], u32 *ccbSz, Subs *n)
 {
     u64 now = sceKernelGetProcessTime();
-    if (!g_first) { g_first = now; out("primeiro flip; comeco em 60 s\n"); }
+    if (!g_first) { g_first = now; out("primeiro flip; ligo aos 90 s\n"); }
     u64 t = now - g_first;
     u32 prev = g_prev;
     g_prev = index;
     if (!g_tried && t > 30000000ull && g_next_index > 0 && g_next_index < 16) {
         g_tried = 1; make_frame(); make_queue(); make_blend();
     }
-    if (g_extra_index < 0 || !g_code || !g_copy_len || t < 60000000ull || g_phase >= 6u) return 0;
-    if (!g_phase_start) { g_phase_start = now; out("fase 0 (desligado)\n"); }
+    if (g_extra_index < 0 || !g_code || !g_copy_len || t < 90000000ull || g_phase) return 0;
+    if (!g_phase_start) { g_phase_start = now; out("LIGADO por 20 s\n"); }
     g_flips++;
-    if (now - g_phase_start >= 20000000ull) {
-        out("fase %u (%s): jogo %.1f fps, misturas %u, puladas %u, flip estranho %u, erros %u (0x%08x)\n",
-            g_phase, (g_phase & 1u) ? "LIGADO" : "desligado", g_flips / ((double)(now - g_phase_start) / 1000000.0),
-            g_copies, g_skips, g_bad_tail, g_errors, g_last_error);
-        g_flips = g_errors = g_copies = g_skips = g_bad_tail = 0; g_phase_start = now; g_phase++;
-        if (g_rate != 0) set_rate((g_phase & 1u) && g_phase < 6u ? 0 : g_rate);
-        if (g_phase >= 6u) { out("FIM\n"); return 0; }
+    if (now - g_phase_start >= 20000000ull || g_stop) {
+        out("resumo: jogo %.1f fps, misturas %u, puladas %u, flip estranho %u, erros %u (0x%08x), vigia %u\n",
+            g_flips / ((double)(now - g_phase_start) / 1000000.0), g_copies, g_skips, g_bad_tail, g_errors, g_last_error, g_rescues);
+        g_phase = 1; out("FIM, tudo desligado\n"); return 0;
     }
-    if (!(g_phase & 1u) || prev >= 16u || index >= 16u || prev == index || !g_bufs[prev] || !g_bufs[index]) return 0;
+    if (prev >= 16u || index >= 16u || prev == index || !g_bufs[prev] || !g_bufs[index]) return 0;
     if (!count || count > 16u || !dcb || !dcbSz) return 0;
     u32 last = count - 1u, dw = dcbSz[last] / 4u;
     if (dw < 64u) { g_bad_tail++; return 0; }
@@ -322,6 +344,7 @@ static int pace(u32 index, u32 count, void *dcb[], u32 *dcbSz, void *ccb[], u32 
         return 0;
     }
     u32 gfx_bytes = 0;
+    if (g_copies < 3u) out("quadro %u: flip ok, dw=%u dcbs=%u ccb=%d\n", g_copies, dw, count, ccb != 0);
     u32 *ours = arm_blend(g_bufs[prev], g_bufs[index], &gfx_bytes);
     if (!ours) return 0;
     u32 k = 0;
@@ -357,7 +380,9 @@ static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBu
         ours ? n.count : count, ours ? n.dcb : dcb, ours ? n.dsz : dcbSz,
         ours && ccb ? n.ccb : ccb, ours && ccbSz ? n.csz : ccbSz,
         handle, ours ? (u32)g_extra_index : index, mode, arg);
+    if (ours && g_copies <= 3u) out("envio: 0x%08x\n", r);
     if (ours) real_flip(index, mode, arg);
+    if (ours && g_copies <= 3u) out("flip real ok, a=%u b=%u\n", *g_fence_a, *g_fence_b);
     if (mine) g_inside = 0;
     return r;
 }
@@ -373,7 +398,9 @@ static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBu
         wl, ours ? n.count : count, ours ? n.dcb : dcb, ours ? n.dsz : dcbSz,
         ours && ccb ? n.ccb : ccb, ours && ccbSz ? n.csz : ccbSz,
         handle, ours ? (u32)g_extra_index : index, mode, arg);
+    if (ours && g_copies <= 3u) out("envio: 0x%08x\n", r);
     if (ours) real_flip(index, mode, arg);
+    if (ours && g_copies <= 3u) out("flip real ok, a=%u b=%u\n", *g_fence_a, *g_fence_b);
     if (mine) g_inside = 0;
     return r;
 }
