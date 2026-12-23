@@ -28,6 +28,7 @@ void sceGnmDingDong(u32 vqueue, u32 next_dw);
 s32 sceGnmSubmitCommandBuffers(u32 count, void *dcb[], u32 *dcbSz, void *ccb[], u32 *ccbSz);
 s32 sceGnmSubmitCommandBuffersForWorkload(u32 wl, u32 count, void *dcb[], u32 *dcbSz, void *ccb[], u32 *ccbSz);
 s32 sceGnmSubmitDone(void);
+s32 sceVideoOutGetFlipStatus(s32 handle, void *status);
 typedef s32 (*map_system_fn)(void **, size_t, s32, s32, const char *);
 
 HOOK_INIT(sceKernelAllocateDirectMemory);
@@ -278,6 +279,8 @@ typedef struct { void *dcb[20], *ccb[20]; u32 dsz[20], csz[20]; u32 count; } Sub
 
 static u64 g_gpu_us, g_blend_us, g_hold_us;
 static volatile u32 g_job, g_done_job;
+static volatile u64 g_mix_us, g_real_us;
+static volatile u32 g_mix_shows, g_real_shows;
 static volatile OrbisPthread g_worker_id;
 static struct { u32 index, prev, mode; s64 arg; u32 *tail; } g_j;
 
@@ -288,6 +291,27 @@ static int wait_cpu(volatile u32 *at, u32 value, u32 limit_us, u64 *acc)
     while (*at != value && sceKernelGetProcessTime() - t0 < limit_us) sceKernelUsleep(100);
     *acc += sceKernelGetProcessTime() - t0;
     return *at == value;
+}
+
+/* olha a cada 0,5 ms qual buffer esta na tela, para saber se o nosso aparece e por quanto tempo */
+static void *monitor(void *unused)
+{
+    (void)unused;
+    u64 last = sceKernelGetProcessTime();
+    s32 shown = -1;
+    while (1) {
+        sceKernelUsleep(500);
+        u64 st[16];
+        memset(st, 0, sizeof(st));
+        u64 now = sceKernelGetProcessTime(), dt = now - last;
+        last = now;
+        if (!g_phase_start || g_phase || sceVideoOutGetFlipStatus(g_handle, st) != 0) continue;
+        s32 cur = ((s32 *)st)[14];                    /* currentBuffer */
+        if (cur == g_extra_index) { g_mix_us += dt; if (shown != cur) g_mix_shows++; }
+        else { g_real_us += dt; if (shown != cur) g_real_shows++; }
+        shown = cur;
+    }
+    return 0;
 }
 
 /* thread: espera o desenho, mistura, mostra o nosso e SO ENTAO solta o flip do jogo */
@@ -302,6 +326,9 @@ static void *worker(void *unused)
         int say = seq <= 3u;
         if (wait_cpu(g_fence_a, seq, 100000u, &g_gpu_us)) {
             u32 d[256], *p = blend(d, g_bufs[g_j.prev], g_bufs[g_j.index], g_extra_mem, g_copy_len & ~1023u, 0x5FF7FDFFu);
+            /* marca rosa: 64 KB no comeco do quadro misturado */
+            u64 mk = (u64)(uintptr_t)g_extra_mem;
+            *p++ = 0xC0055000u; *p++ = 0xC0000000u; *p++ = 0xFFF003FFu; *p++ = 0; *p++ = (u32)mk; *p++ = (u32)(mk >> 32); *p++ = 0x10000u;
             u64 fb = (u64)(uintptr_t)g_fence_b;
             *p++ = 0xC0033700u; *p++ = 0x00100500u; *p++ = (u32)fb; *p++ = (u32)(fb >> 32); *p++ = seq;
             ring_push(d, (u32)(p - d));
@@ -343,6 +370,8 @@ static int pace(u32 index, u32 mode, s64 arg, u32 count, void *dcb[], u32 *dcbSz
         g_tried = 1; make_frame(); make_queue(); make_blend();
         OrbisPthread th;
         out("thread: 0x%08x\n", scePthreadCreate(&th, 0, worker, 0, "nfg_flip"));
+        OrbisPthread mon;
+        out("monitor: 0x%08x\n", scePthreadCreate(&mon, 0, monitor, 0, "nfg_tela"));
     }
     if (g_extra_index < 0 || !g_code || !g_copy_len || t < 90000000ull || g_phase) return 0;
     if (!g_phase_start) { g_phase_start = now; out("LIGADO por 20 s\n"); }
@@ -352,6 +381,9 @@ static int pace(u32 index, u32 mode, s64 arg, u32 count, void *dcb[], u32 *dcbSz
             g_flips / ((double)(now - g_phase_start) / 1000000.0), g_copies,
             g_copies ? g_gpu_us / 1000.0 / g_copies : 0.0, g_copies ? g_blend_us / 1000.0 / g_copies : 0.0, g_copies ? g_hold_us / 1000.0 / g_copies : 0.0,
             g_bad_tail, g_errors, g_last_error);
+        out("tela: nosso apareceu %u vezes (media %.1f ms), do jogo %u vezes (media %.1f ms), modo de flip %u\n",
+            g_mix_shows, g_mix_shows ? g_mix_us / 1000.0 / g_mix_shows : 0.0,
+            g_real_shows, g_real_shows ? g_real_us / 1000.0 / g_real_shows : 0.0, mode);
         g_phase = 1; out("FIM, tudo desligado\n"); return 0;
     }
     if (prev >= 16u || index >= 16u || prev == index || !g_bufs[prev] || !g_bufs[index]) return 0;
@@ -471,7 +503,7 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
 {
     (void)argc; (void)argv;
     g_t0 = sceKernelGetProcessTime();
-    out("--- NegativeFG v12 ---\n");
+    out("--- NegativeFG v13 ---\n");
     if (sceKernelDlsym(0x2001, "sceKernelMapNamedSystemFlexibleMemory", (void **)&g_map_system) != 0) g_map_system = 0;
     HOOK32(sceKernelAllocateDirectMemory);
     HOOK32(sceKernelMapDirectMemory);
