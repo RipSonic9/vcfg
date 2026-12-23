@@ -1,4 +1,4 @@
-/* NegativeFG degrau 1: antes de cada flip do jogo mostra uma COPIA do quadro anterior, com uma marca rosa. EXPERIMENTAL. */
+/* NegativeFG degrau 2: mistura o quadro anterior com o atual, mostra a mistura e depois o quadro real. EXPERIMENTAL. */
 #include <Common.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -7,6 +7,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include "plugin_common.h"
+#include "kernel.h"   /* gerado de blend.s */
 
 attr_public const char *g_pluginName = "NegativeFG";
 attr_public const char *g_pluginDesc = "teste de quadro extra";
@@ -189,93 +190,190 @@ static void make_queue(void)
     out("nenhuma fila livre 0x%08x\n", r);
 }
 
-static u32 *dma(u32 *p, u32 control, u64 src, u64 dst, u32 bytes)
+static u8 *g_code, *g_gfx;                 /* shader e pacotes do grafico */
+static volatile u32 *g_fence_a, *g_fence_b; /* a = jogo terminou, b = mistura terminou */
+static u32 g_seq, g_skips, g_bad_tail;
+
+static u32 *set_sh(u32 *p, u32 reg, const u32 *v, u32 n)
 {
-    *p++ = 0xC0055000u; *p++ = control;
-    *p++ = (u32)src; *p++ = (u32)(src >> 32);
-    *p++ = (u32)dst; *p++ = (u32)(dst >> 32);
-    *p++ = bytes;
+    *p++ = 0xC0000002u | (n << 16) | (0x76u << 8);
+    *p++ = reg - 0x2C00u;
+    for (u32 i = 0; i < n; i++) *p++ = v[i];
     return p;
 }
 
-/* a GPU copia o quadro e pinta 64 KB de rosa no comeco; espera ate 5 ms */
-static int copy_frame(const u8 *from)
+static u32 *flush_caches(u32 *p)
 {
-    if (!g_vq || *g_flag == 1) return 0;
-    u32 d[128], *p = d;
-    u64 src = (u64)(uintptr_t)from, dst = (u64)(uintptr_t)g_extra_mem;
-    for (u32 done = 0; done < g_copy_len; done += 0x100000u) {
-        u32 n = g_copy_len - done > 0x100000u ? 0x100000u : g_copy_len - done;
-        p = dma(p, 0x80000000u, src + done, dst + done, n);
-    }
-    p = dma(p, 0xC0000000u, 0xFFF003FFu, dst, 0x10000u);   /* marca rosa */
-    u64 f = (u64)(uintptr_t)g_flag;
-    *p++ = 0xC0033700u; *p++ = 0x00100500u; *p++ = (u32)f; *p++ = (u32)(f >> 32); *p++ = 2;
-    u32 n = (u32)(p - d);
+    *p++ = 0xC0055802u; *p++ = 0x28C00000u; *p++ = 0xFFFFFFFFu; *p++ = 0xFFu; *p++ = 0; *p++ = 0; *p++ = 0x0Au;
+    return p;
+}
+
+static u32 *blend(u32 *p, const u8 *a, const u8 *b, u8 *o, u32 bytes, u32 mask)
+{
+    u64 code = (u64)(uintptr_t)(g_code);
+    u64 x = (u64)(uintptr_t)a, y = (u64)(uintptr_t)b, z = (u64)(uintptr_t)o;
+    u32 zero3[3] = { 0, 0, 0 }, threads[3] = { 64, 1, 1 }, limits[3] = { 0, 0xFFFFFFFFu, 0xFFFFFFFFu };
+    u32 pgm[2] = { (u32)(code >> 8), (u32)(code >> 40) };
+    u32 rsrc[2] = { 0x002C0082u, 0x0000009Au };
+    u32 user[13] = { (u32)x, (u32)(x >> 32) & 0xFFFFu, bytes, 0x00024FACu,
+                     (u32)y, (u32)(y >> 32) & 0xFFFFu, bytes, 0x00024FACu,
+                     (u32)z, (u32)(z >> 32) & 0xFFFFu, bytes, 0x00024FACu, mask };
+    p = flush_caches(p);
+    p = set_sh(p, 0x2E04u, zero3, 3);
+    p = set_sh(p, 0x2E07u, threads, 3);
+    p = set_sh(p, 0x2E0Cu, pgm, 2);
+    p = set_sh(p, 0x2E12u, rsrc, 2);
+    p = set_sh(p, 0x2E15u, limits, 3);
+    p = set_sh(p, 0x2E40u, user, 13);
+    *p++ = 0xC0031502u; *p++ = bytes / 1024u; *p++ = 1; *p++ = 1; *p++ = 1;
+    *p++ = 0xC0004602u; *p++ = 0x00000407u;
+    return flush_caches(p);
+}
+
+static void ring_push(const u32 *d, u32 n)
+{
     if (g_wptr + n > RING_DW) {
         while (g_wptr < RING_DW) g_ring[g_wptr++] = 0xFFFF1000u;
         g_wptr = 0;
     }
     memcpy(g_ring + g_wptr, d, n * 4u);
     g_wptr = (g_wptr + n) % RING_DW;
-    *g_flag = 1;
     __sync_synchronize();
-    u64 t0 = sceKernelGetProcessTime();
     sceGnmDingDong(g_vq, g_wptr);
-    while (*g_flag != 2 && sceKernelGetProcessTime() - t0 < 5000u) sceKernelUsleep(100);
-    g_wait_us += sceKernelGetProcessTime() - t0;
-    if (*g_flag != 2) { g_timeouts++; return 0; }
-    g_copies++;
-    return 1;
 }
 
-/* chamado antes de cada flip do jogo. Fases de 10 s: fases impares = ligado */
-static void pace(u32 index, u32 mode, s64 arg)
+static u32 *wait_mem(u32 *p, volatile u32 *at, u32 value)
+{
+    u64 a = (u64)(uintptr_t)at;
+    *p++ = 0xC0053C00u; *p++ = 0x13u; *p++ = (u32)a; *p++ = (u32)(a >> 32); *p++ = value; *p++ = 0xFFFFFFFFu; *p++ = 4u;
+    return p;
+}
+
+static void make_blend(void)
+{
+    void *m = 0;
+    if (!g_vq) return;
+    s32 r = g_map_system(&m, 64u * 1024u, 0x33, 0, "nfg_shader");
+    out("shader: 0x%08x %p\n", r, m);
+    if (r != 0) return;
+    memset(m, 0, 64u * 1024u);
+    u8 *base = (u8 *)(((uintptr_t)m + 0xFFu) & ~(uintptr_t)0xFFu);
+    memcpy(base, kernel_bin, kernel_bin_len);
+    g_fence_a = (volatile u32 *)(base + 0x2000);
+    g_fence_b = (volatile u32 *)(base + 0x2040);
+    g_gfx = base + 0x3000;
+    g_code = base;
+}
+
+/* monta os dois lados; devolve os pacotes do grafico (0 = nao deu) */
+static u32 *arm_blend(const u8 *older, const u8 *newer, u32 *gfx_bytes)
+{
+    if (*g_fence_b != g_seq) { g_skips++; return 0; }      /* a anterior nao terminou */
+    u32 seq = ++g_seq;
+    u32 d[256], *p = d;
+    p = wait_mem(p, g_fence_a, seq);
+    p = blend(p, older, newer, g_extra_mem, g_copy_len & ~1023u, 0x5FF7FDFFu);
+    u64 fb = (u64)(uintptr_t)g_fence_b;
+    *p++ = 0xC0033700u; *p++ = 0x00100500u; *p++ = (u32)fb; *p++ = (u32)(fb >> 32); *p++ = seq;
+    ring_push(d, (u32)(p - d));
+
+    u32 *g = (u32 *)(g_gfx + (seq % 8u) * 256u), *q = g;
+    u64 fa = (u64)(uintptr_t)g_fence_a;
+    /* fim do desenho do jogo + descarga dos caches de cor */
+    *q++ = 0xC0044700u; *q++ = 0x00030514u; *q++ = (u32)fa; *q++ = ((u32)(fa >> 32) & 0xFFFFu) | 0x20000000u;
+    *q++ = seq; *q++ = 0;
+    q = wait_mem(q, g_fence_b, seq);                       /* so segue quando a mistura acabar */
+    *gfx_bytes = (u32)((u8 *)q - (u8 *)g);
+    return g;
+}
+
+typedef struct { void *dcb[20], *ccb[20]; u32 dsz[20], csz[20]; u32 count; } Subs;
+
+/* chamado antes de cada flip do jogo. Divide o ultimo DCB antes do pacote de flip (64 dwords)
+   e coloca o nosso no meio, sem escrever na memoria do jogo. Fases de 20 s. */
+static int pace(u32 index, u32 count, void *dcb[], u32 *dcbSz, void *ccb[], u32 *ccbSz, Subs *n)
 {
     u64 now = sceKernelGetProcessTime();
     if (!g_first) { g_first = now; out("primeiro flip; comeco em 60 s\n"); }
     u64 t = now - g_first;
     u32 prev = g_prev;
     g_prev = index;
-    if (!g_tried && t > 30000000ull && g_next_index > 0 && g_next_index < 16) { g_tried = 1; make_frame(); make_queue(); }
-    if (g_extra_index < 0 || !g_vq || !g_copy_len || t < 60000000ull || g_phase >= 6u) return;
-    if (!g_phase_start) { g_phase_start = now; out("fase 0 (desligado), copia de %u KB\n", g_copy_len >> 10); }
+    if (!g_tried && t > 30000000ull && g_next_index > 0 && g_next_index < 16) {
+        g_tried = 1; make_frame(); make_queue(); make_blend();
+    }
+    if (g_extra_index < 0 || !g_code || !g_copy_len || t < 60000000ull || g_phase >= 6u) return 0;
+    if (!g_phase_start) { g_phase_start = now; out("fase 0 (desligado)\n"); }
     g_flips++;
-    if (now - g_phase_start >= 10000000ull) {
-        out("fase %u (%s): jogo %.1f fps, copias %u, espera media %.2f ms, atrasos %u, erros de flip %u (0x%08x)\n",
-            g_phase, (g_phase & 1u) ? "LIGADO" : "desligado",
-            g_flips / ((double)(now - g_phase_start) / 1000000.0), g_copies,
-            g_copies + g_timeouts ? g_wait_us / 1000.0 / (g_copies + g_timeouts) : 0.0, g_timeouts, g_errors, g_last_error);
-        g_flips = g_errors = g_copies = g_timeouts = 0; g_wait_us = 0; g_phase_start = now; g_phase++;
+    if (now - g_phase_start >= 20000000ull) {
+        out("fase %u (%s): jogo %.1f fps, misturas %u, puladas %u, flip estranho %u, erros %u (0x%08x)\n",
+            g_phase, (g_phase & 1u) ? "LIGADO" : "desligado", g_flips / ((double)(now - g_phase_start) / 1000000.0),
+            g_copies, g_skips, g_bad_tail, g_errors, g_last_error);
+        g_flips = g_errors = g_copies = g_skips = g_bad_tail = 0; g_phase_start = now; g_phase++;
         if (g_rate != 0) set_rate((g_phase & 1u) && g_phase < 6u ? 0 : g_rate);
-        if (g_phase >= 6u) { out("FIM\n"); return; }
+        if (g_phase >= 6u) { out("FIM\n"); return 0; }
     }
-    if ((g_phase & 1u) && prev < 16u && prev != index && g_bufs[prev] && copy_frame(g_bufs[prev])) {
-        s32 r = sceVideoOutSubmitFlip(g_handle, g_extra_index, mode ? (s32)mode : 1, arg);
-        if (r < 0) { g_errors++; g_last_error = r; }
+    if (!(g_phase & 1u) || prev >= 16u || index >= 16u || prev == index || !g_bufs[prev] || !g_bufs[index]) return 0;
+    if (!count || count > 16u || !dcb || !dcbSz) return 0;
+    u32 last = count - 1u, dw = dcbSz[last] / 4u;
+    if (dw < 64u) { g_bad_tail++; return 0; }
+    u32 *tail = (u32 *)dcb[last] + dw - 64u;
+    if (tail[0] != 0xC03E1000u || (tail[1] & 0xFFFF0000u) != 0x68750000u) {
+        if (!g_bad_tail++) out("flip diferente: %08x %08x\n", tail[0], tail[1]);
+        return 0;
     }
+    u32 gfx_bytes = 0;
+    u32 *ours = arm_blend(g_bufs[prev], g_bufs[index], &gfx_bytes);
+    if (!ours) return 0;
+    u32 k = 0;
+    for (u32 i = 0; i < last; i++, k++) {
+        n->dcb[k] = dcb[i]; n->dsz[k] = dcbSz[i];
+        n->ccb[k] = ccb ? ccb[i] : 0; n->csz[k] = ccbSz ? ccbSz[i] : 0;
+    }
+    if (dw > 64u) {
+        n->dcb[k] = dcb[last]; n->dsz[k] = (dw - 64u) * 4u;
+        n->ccb[k] = ccb ? ccb[last] : 0; n->csz[k] = ccbSz ? ccbSz[last] : 0; k++;
+    }
+    n->dcb[k] = ours; n->dsz[k] = gfx_bytes; n->ccb[k] = 0; n->csz[k] = 0; k++;
+    n->dcb[k] = tail; n->dsz[k] = 64u * 4u; n->ccb[k] = 0; n->csz[k] = 0; k++;
+    n->count = k;
+    g_copies++;
+    return 1;
+}
+
+static void real_flip(u32 index, u32 mode, s64 arg)
+{
+    s32 r = sceVideoOutSubmitFlip(g_handle, (s32)index, mode ? (s32)mode : 1, arg);
+    if (r < 0) { g_errors++; g_last_error = r; }
 }
 
 static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBuffers_hook(u32 count, void *dcb[],
         u32 *dcbSz, void *ccb[], u32 *ccbSz, u32 handle, u32 index, u32 mode, s64 arg)
 {
-    int mine = !g_inside;
-    if (mine) { g_inside = 1; pace(index, mode, arg); }
+    Subs n;
+    int mine = !g_inside, ours = 0;
+    if (mine) { g_inside = 1; ours = pace(index, count, dcb, dcbSz, ccb, ccbSz, &n); }
     s32 r = HOOK_CONTINUE(sceGnmSubmitAndFlipCommandBuffers,
         s32 (*)(u32, void **, u32 *, void **, u32 *, u32, u32, u32, s64),
-        count, dcb, dcbSz, ccb, ccbSz, handle, index, mode, arg);
+        ours ? n.count : count, ours ? n.dcb : dcb, ours ? n.dsz : dcbSz,
+        ours && ccb ? n.ccb : ccb, ours && ccbSz ? n.csz : ccbSz,
+        handle, ours ? (u32)g_extra_index : index, mode, arg);
+    if (ours) real_flip(index, mode, arg);
     if (mine) g_inside = 0;
     return r;
 }
 
-static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBuffersForWorkload_hook(u32 wl, u32 count,
-        void *dcb[], u32 *dcbSz, void *ccb[], u32 *ccbSz, u32 handle, u32 index, u32 mode, s64 arg)
+static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBuffersForWorkload_hook(u32 wl, u32 count, void *dcb[],
+        u32 *dcbSz, void *ccb[], u32 *ccbSz, u32 handle, u32 index, u32 mode, s64 arg)
 {
-    int mine = !g_inside;
-    if (mine) { g_inside = 1; pace(index, mode, arg); }
+    Subs n;
+    int mine = !g_inside, ours = 0;
+    if (mine) { g_inside = 1; ours = pace(index, count, dcb, dcbSz, ccb, ccbSz, &n); }
     s32 r = HOOK_CONTINUE(sceGnmSubmitAndFlipCommandBuffersForWorkload,
         s32 (*)(u32, u32, void **, u32 *, void **, u32 *, u32, u32, u32, s64),
-        wl, count, dcb, dcbSz, ccb, ccbSz, handle, index, mode, arg);
+        wl, ours ? n.count : count, ours ? n.dcb : dcb, ours ? n.dsz : dcbSz,
+        ours && ccb ? n.ccb : ccb, ours && ccbSz ? n.csz : ccbSz,
+        handle, ours ? (u32)g_extra_index : index, mode, arg);
+    if (ours) real_flip(index, mode, arg);
     if (mine) g_inside = 0;
     return r;
 }
