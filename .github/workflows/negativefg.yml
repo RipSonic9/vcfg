@@ -7,6 +7,13 @@ jobs:
       - uses: actions/checkout@v4
       - run: bash tools/docker-build/fetch-deps.sh
       - run: docker build --platform linux/amd64 --target base -t vcfg-build:oo054-llvm18 -f tools/docker-build/build.Dockerfile tools/docker-build/dl
+      - name: montar o shader
+        run: |
+          sudo apt-get update && sudo apt-get install -y llvm-18 clang-18
+          clang-18 -x assembler --target=amdgcn-- -mcpu=bonaire -c probe/blend.s -o kernel.o
+          llvm-objcopy-18 -O binary -j .text kernel.o kernel.bin
+          test -s kernel.bin
+          xxd -i kernel.bin > probe/kernel.h
       - name: compilar
         run: |
           docker run --rm -v "$PWD:/src" -w /src vcfg-build:oo054-llvm18 bash -ec '
