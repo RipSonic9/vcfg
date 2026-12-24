@@ -14,6 +14,10 @@ jobs:
           llvm-objcopy-18 -O binary -j .text kernel.o kernel.bin
           test -s kernel.bin
           xxd -i kernel.bin > probe/kernel.h
+          clang-18 -x assembler --target=amdgcn-- -mcpu=bonaire -c probe/shift.s -o shift.o
+          llvm-objcopy-18 -O binary -j .text shift.o shift.bin
+          test -s shift.bin
+          xxd -i shift.bin > probe/shift.h
       - name: compilar
         run: |
           docker run --rm -v "$PWD:/src" -w /src vcfg-build:oo054-llvm18 bash -ec '
