@@ -335,14 +335,15 @@ static void *worker(void *unused)
         int say = seq <= 3u;
         if (g_j.after) {                                  /* modo B */
             if (wait_cpu(g_fence_a, seq, 250000u, &g_gpu_us)) {
-                u64 st[16];
-                u64 t0 = sceKernelGetProcessTime();
-                int seen = 0;                             /* espera o quadro real chegar na tela */
-                while (!seen && sceKernelGetProcessTime() - t0 < 50000ull) {
+                u64 st[16];                               /* espera a atualizacao da TV em que o real entra */
+                int seen = 0;
+                for (int i = 0; i < 4 && !seen; i++) {
+                    sceVideoOutWaitVblank(g_handle);
+                    sceKernelUsleep(2000);
                     memset(st, 0, sizeof(st));
                     seen = sceVideoOutGetFlipStatus(g_handle, st) == 0 && ((s32 *)st)[14] == (s32)g_j.index;
-                    if (!seen) sceKernelUsleep(200);
                 }
+                if (!seen) g_shown_late++;
                 u32 d[128], *p = d;
                 u64 src = (u64)(uintptr_t)g_bufs[g_j.index], dst = (u64)(uintptr_t)g_extra_mem;
                 for (u32 done = 0; done < g_copy_len; done += 0x100000u) {
@@ -610,7 +611,7 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
 {
     (void)argc; (void)argv;
     g_t0 = sceKernelGetProcessTime();
-    out("--- NegativeFG v20 ---\n");
+    out("--- NegativeFG v21 ---\n");
     if (sceKernelDlsym(0x2001, "sceKernelMapNamedSystemFlexibleMemory", (void **)&g_map_system) != 0) g_map_system = 0;
     HOOK32(sceKernelAllocateDirectMemory);
     HOOK32(sceKernelMapDirectMemory);
