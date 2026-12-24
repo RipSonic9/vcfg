@@ -280,7 +280,8 @@ typedef struct { void *dcb[20], *ccb[20]; u32 dsz[20], csz[20]; u32 count; } Sub
 static u64 g_gpu_us, g_blend_us, g_hold_us;
 static volatile u32 g_job, g_done_job;
 static volatile u64 g_mix_us, g_real_us;
-static volatile u32 g_mix_shows, g_real_shows;
+static volatile u32 g_mix_shows, g_real_shows, g_shown_ok, g_shown_late;
+s32 sceVideoOutGetFlipStatus(s32 handle, void *status);
 static volatile OrbisPthread g_worker_id;
 static struct { u32 index, prev, mode; s64 arg; u32 *tail; } g_j;
 
@@ -336,6 +337,18 @@ static void *worker(void *unused)
                 s32 f = sceVideoOutSubmitFlip(g_handle, g_extra_index, g_j.mode ? (s32)g_j.mode : 1, g_j.arg);
                 if (f < 0) { g_errors++; g_last_error = f; }
                 g_copies++;
+                /* v14: espera o nosso chegar na tela antes de soltar o real (ate 50 ms) */
+                if (f >= 0) {
+                    u64 st[16];
+                    u64 t0 = sceKernelGetProcessTime();
+                    int seen = 0;
+                    while (!seen && sceKernelGetProcessTime() - t0 < 50000ull) {
+                        memset(st, 0, sizeof(st));
+                        seen = sceVideoOutGetFlipStatus(g_handle, st) == 0 && ((s32 *)st)[14] == g_extra_index;
+                        if (!seen) sceKernelUsleep(200);
+                    }
+                    if (seen) g_shown_ok++; else g_shown_late++;
+                }
             } else { out("a mistura nao voltou\n"); g_stop = 1; }
         } else { out("a GPU nao avisou que terminou (quadro %u, a=%u, %u misturas)\n", seq, *g_fence_a, g_copies); g_stop = 1; }
         if (say) out("thread: soltando o flip do quadro %u\n", seq);
@@ -384,6 +397,7 @@ static int pace(u32 index, u32 mode, s64 arg, u32 count, void *dcb[], u32 *dcbSz
         out("tela: nosso apareceu %u vezes (media %.1f ms), do jogo %u vezes (media %.1f ms), modo de flip %u\n",
             g_mix_shows, g_mix_shows ? g_mix_us / 1000.0 / g_mix_shows : 0.0,
             g_real_shows, g_real_shows ? g_real_us / 1000.0 / g_real_shows : 0.0, mode);
+        out("ritmo: nosso confirmado na tela %u, nao confirmado %u\n", g_shown_ok, g_shown_late);
         g_phase = 1; out("FIM, tudo desligado\n"); return 0;
     }
     if (prev >= 16u || index >= 16u || prev == index || !g_bufs[prev] || !g_bufs[index]) return 0;
@@ -503,7 +517,7 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
 {
     (void)argc; (void)argv;
     g_t0 = sceKernelGetProcessTime();
-    out("--- NegativeFG v13 ---\n");
+    out("--- NegativeFG v14 ---\n");
     if (sceKernelDlsym(0x2001, "sceKernelMapNamedSystemFlexibleMemory", (void **)&g_map_system) != 0) g_map_system = 0;
     HOOK32(sceKernelAllocateDirectMemory);
     HOOK32(sceKernelMapDirectMemory);
