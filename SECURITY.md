@@ -16,4 +16,4 @@ If someone asks for them in the name of VCFG, do not reply and tell us in Discor
 
 ## Supported versions
 
-Only the latest [release](https://github.com/Melnikoff07/vcfg/releases/latest) gets fixes.
+Only the latest [release](https://github.com/vcfg-labs/vcfg/releases/latest) gets fixes.

@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for testing. Use this form for a compatibility result. For a crash or a visual bug that needs investigation, use the [bug report form](https://github.com/Melnikoff07/vcfg/issues/new?template=bug.yml).
+        Thank you for testing. Use this form for a compatibility result. For a crash or a visual bug that needs investigation, use the [bug report form](https://github.com/vcfg-labs/vcfg/issues/new?template=bug.yml).
 
         **Do not post PSN IDs, account names or IP addresses.** Remove them from files and screenshots before you attach them.
 

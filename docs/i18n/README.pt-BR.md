@@ -23,11 +23,11 @@
 
 <div align="center">
 
-[![Última versão](https://img.shields.io/github/v/release/Melnikoff07/vcfg)](https://github.com/Melnikoff07/vcfg/releases/latest)
-[![Licença: MIT](https://img.shields.io/github/license/Melnikoff07/vcfg)](../../LICENSE)
+[![Última versão](https://img.shields.io/github/v/release/vcfg-labs/vcfg)](https://github.com/vcfg-labs/vcfg/releases/latest)
+[![Licença: MIT](https://img.shields.io/github/license/vcfg-labs/vcfg)](../../LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
 [![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![Downloads](https://img.shields.io/github/downloads/Melnikoff07/vcfg/total)](https://github.com/Melnikoff07/vcfg/releases)
+[![Downloads](https://img.shields.io/github/downloads/vcfg-labs/vcfg/total)](https://github.com/vcfg-labs/vcfg/releases)
 
 </div>
 
@@ -57,7 +57,7 @@
 
 Esta é uma tradução. A versão de referência é o [README em inglês](../../README.md). Correções são bem-vindas.
 
-**Versão atual: [v2.37](https://github.com/Melnikoff07/vcfg/releases/tag/v2.37).** Para instalar ou atualizar, leia as notas da versão que você vai instalar.
+**Versão atual: [v2.37](https://github.com/vcfg-labs/vcfg/releases/tag/v2.37).** Para instalar ou atualizar, leia as notas da versão que você vai instalar.
 
 ## O que o VCFG faz
 
@@ -76,7 +76,7 @@ O VCFG é experimental. Alguns jogos rodam bem, outros mostram artefatos e outro
 
 ## Instalação
 
-1. Baixe o `VCFG_vX.pkg` em [Releases](https://github.com/Melnikoff07/vcfg/releases). Instale com o GoldHEN Package Installer, por exemplo a partir de `/data/pkg`.
+1. Baixe o `VCFG_vX.pkg` em [Releases](https://github.com/vcfg-labs/vcfg/releases). Instale com o GoldHEN Package Installer, por exemplo a partir de `/data/pkg`.
 2. Ative **GoldHEN → Settings → Plugins**.
 3. Abra o **VCFG** na tela inicial. Ao abrir, o aplicativo:
    - copia os plugins para `/data/GoldHEN/plugins/`;
@@ -107,7 +107,7 @@ Para remover o VCFG, veja [Desligar ou remover o VCFG](#desligar-ou-remover-o-vc
 - **Recuperação após falhas por falta de memória.** A próxima inicialização usa um modo de memória mais leve.
 - **Atualização dos plugins pelo aplicativo.** Eles só são instalados depois que você confirma. Dá para voltar à versão anterior.
 
-Para atualizar, instale o **VCFG_v2.37.pkg** pela [página da versão](https://github.com/Melnikoff07/vcfg/releases/tag/v2.37), abra o VCFG na tela inicial e depois feche o jogo por completo e abra de novo.
+Para atualizar, instale o **VCFG_v2.37.pkg** pela [página da versão](https://github.com/vcfg-labs/vcfg/releases/tag/v2.37), abra o VCFG na tela inicial e depois feche o jogo por completo e abra de novo.
 Deixe só um plugin do VCFG ativo.
 
 A FG fica desligada em **CUSA10237** e **CUSA19035**. No momento eles não são compatíveis.
@@ -121,13 +121,13 @@ O [relatório completo de compatibilidade](../COMPATIBILITY.md) (em inglês) tra
 
 O resultado depende do CUSA ID, da atualização do jogo, do modelo do console e do modo de saída.
 
-Seu jogo não está na lista? Teste e conte para a gente no Discord ou pelo [formulário de relato de jogo](https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml).
+Seu jogo não está na lista? Teste e conte para a gente no Discord ou pelo [formulário de relato de jogo](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml).
 
 ## Teste a versão beta
 
 As betas saem primeiro no [Discord](https://discord.gg/ARjeXpZAk). Entre para receber versões antecipadas e conversar com os testadores.
 
-Conte o seu resultado pelo [formulário de relato de jogo](https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml):
+Conte o seu resultado pelo [formulário de relato de jogo](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml):
 nome do jogo ou CUSA ID, console, FPS antes e depois, e qualquer problema.
 
 ## Ajuda e comunidade
@@ -139,7 +139,7 @@ Tire dúvidas e compartilhe seus testes no [Discord](https://discord.gg/ARjeXpZA
 1. No aplicativo, abra a aba **04 PLUGIN** e aperte triângulo (**DEBUG LOG**) para ligar o log de depuração.
 2. Inicie o jogo e faça o problema acontecer de novo.
 3. Volte ao aplicativo e aperte círculo (**REPORT**) para salvar um relatório. Se o aplicativo mostrar um ID de relatório (`ID: #...`), anote. Anote também o **VCFG ID** que aparece no cabeçalho do aplicativo.
-4. Abra o [formulário de bug](https://github.com/Melnikoff07/vcfg/issues/new?template=bug.yml) e anexe o `vcfg_report.txt`. Ele está no seu pendrive ou em `/data/vcfg_report.txt` por FTP. Se puder, anexe também o `/data/bb_probe/probe.log`.
+4. Abra o [formulário de bug](https://github.com/vcfg-labs/vcfg/issues/new?template=bug.yml) e anexe o `vcfg_report.txt`. Ele está no seu pendrive ou em `/data/vcfg_report.txt` por FTP. Se puder, anexe também o `/data/bb_probe/probe.log`.
 
 > [!IMPORTANT]
 > Não publique PSN ID, nomes de conta nem endereços IP nas issues.

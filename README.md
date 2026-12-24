@@ -23,11 +23,11 @@
 
 <div align="center">
 
-[![Latest release](https://img.shields.io/github/v/release/Melnikoff07/vcfg)](https://github.com/Melnikoff07/vcfg/releases/latest)
-[![License: MIT](https://img.shields.io/github/license/Melnikoff07/vcfg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/vcfg-labs/vcfg)](https://github.com/vcfg-labs/vcfg/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/vcfg-labs/vcfg)](LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
 [![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![Downloads](https://img.shields.io/github/downloads/Melnikoff07/vcfg/total)](https://github.com/Melnikoff07/vcfg/releases)
+[![Downloads](https://img.shields.io/github/downloads/vcfg-labs/vcfg/total)](https://github.com/vcfg-labs/vcfg/releases)
 
 </div>
 
@@ -55,7 +55,7 @@
 </table>
 -->
 
-**Current release: [v2.37](https://github.com/Melnikoff07/vcfg/releases/tag/v2.37).** For install and update details, read the release notes of the version you install.
+**Current release: [v2.37](https://github.com/vcfg-labs/vcfg/releases/tag/v2.37).** For install and update details, read the release notes of the version you install.
 
 ## What VCFG does
 
@@ -74,7 +74,7 @@ VCFG is experimental. Some games work well, some show artifacts, and some crash.
 
 ## Install
 
-1. Download `VCFG_vX.pkg` from [Releases](https://github.com/Melnikoff07/vcfg/releases). Install it with the GoldHEN Package Installer, for example from `/data/pkg`.
+1. Download `VCFG_vX.pkg` from [Releases](https://github.com/vcfg-labs/vcfg/releases). Install it with the GoldHEN Package Installer, for example from `/data/pkg`.
 2. Enable **GoldHEN → Settings → Plugins**.
 3. Start **VCFG** from the home screen. When it starts, the app:
    - copies the plugins to `/data/GoldHEN/plugins/`;
@@ -105,7 +105,7 @@ To remove VCFG, see [Turn off or remove VCFG](#turn-off-or-remove-vcfg).
 - **Recovery after out-of-memory crashes.** The next launch uses a lighter memory mode.
 - **Plugin updates from the app.** They are installed only after you confirm. You can restore the previous version.
 
-To update, install **VCFG_v2.37.pkg** from [the release](https://github.com/Melnikoff07/vcfg/releases/tag/v2.37), start VCFG from the home screen, then fully restart the game.
+To update, install **VCFG_v2.37.pkg** from [the release](https://github.com/vcfg-labs/vcfg/releases/tag/v2.37), start VCFG from the home screen, then fully restart the game.
 Keep only one VCFG plugin active.
 
 FG stays off for **CUSA10237** and **CUSA19035**. They are not supported at the moment.
@@ -119,13 +119,13 @@ The [full compatibility audit](docs/COMPATIBILITY.md) has the details and the kn
 
 The result depends on the CUSA ID, the game update, the console model and the output mode.
 
-Your game is not listed? Test it and tell us in Discord or with the [game report form](https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml).
+Your game is not listed? Test it and tell us in Discord or with the [game report form](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml).
 
 ## Try the beta
 
 Betas are posted first in [Discord](https://discord.gg/ARjeXpZAk). Join to get early builds and to chat with testers.
 
-Share your result with the [game report form](https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml):
+Share your result with the [game report form](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml):
 game name or CUSA ID, console, FPS before and after, and any problems.
 
 ## Help and community
@@ -137,7 +137,7 @@ Ask questions and share test results in [Discord](https://discord.gg/ARjeXpZAk).
 1. In the app, open tab **04 PLUGIN** and press triangle (**DEBUG LOG**) to switch the debug log on.
 2. Start the game and make the problem happen again.
 3. Go back to the app and press circle (**REPORT**) to save a report. If the app shows a report ID (`ID: #...`), write it down. Also note the **VCFG ID** from the app header.
-4. Open the [bug report form](https://github.com/Melnikoff07/vcfg/issues/new?template=bug.yml) and attach `vcfg_report.txt`. It is on your USB stick, or at `/data/vcfg_report.txt` over FTP. If you can, attach `/data/bb_probe/probe.log` too.
+4. Open the [bug report form](https://github.com/vcfg-labs/vcfg/issues/new?template=bug.yml) and attach `vcfg_report.txt`. It is on your USB stick, or at `/data/vcfg_report.txt` over FTP. If you can, attach `/data/bb_probe/probe.log` too.
 
 > [!IMPORTANT]
 > Do not post PSN IDs, account names or IP addresses in issues.

@@ -24,4 +24,4 @@ The Fast latency figures in the release notes are trace-replay estimates, not a 
 - Shader headers contain generated machine code: edit shader IR and regenerate arrays, never patch headers with text replacement.
 - Host tests and trace replays do not prove PS4 behavior. Hardware validation is a separate step.
 
-See [contribution checks](CONTRIBUTING.md) and the [release notes](https://github.com/Melnikoff07/vcfg/releases/tag/v2.36).
+See [contribution checks](CONTRIBUTING.md) and the [release notes](https://github.com/vcfg-labs/vcfg/releases/tag/v2.36).

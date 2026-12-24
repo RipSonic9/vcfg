@@ -5,7 +5,7 @@
 
 **39 works / 30 with issues / 17 crash / 76 need testing / 1 not supported** (163 games)
 
-**Not listed or wrong? Report it with the [game report form](https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml) or in [Discord](https://discord.gg/ARjeXpZAk).**
+**Not listed or wrong? Report it with the [game report form](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml) or in [Discord](https://discord.gg/ARjeXpZAk).**
 
 This page lists the games with log reports, by CUSA ID. It combines the v2.36 audit ([compatibility evidence](compatibility-evidence.json)) and later reports, including 2.37 beta builds ([update](compatibility-evidence-update.json)). For each console the newest VCFG version wins.
 For the full audit and the known limits, read [COMPATIBILITY.md](COMPATIBILITY.md).

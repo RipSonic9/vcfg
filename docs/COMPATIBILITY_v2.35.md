@@ -1,6 +1,6 @@
 # Compatibility — v2.35 (historical)
 
-**Audit: 2 November 2026 (Moscow). This page describes v2.35 only.** For the current release see [v2.36 compatibility](COMPATIBILITY.md). [v2.35 release notes](https://github.com/Melnikoff07/vcfg/releases/tag/v2.35).
+**Audit: 2 November 2026 (Moscow). This page describes v2.35 only.** For the current release see [v2.36 compatibility](COMPATIBILITY.md). [v2.35 release notes](https://github.com/vcfg-labs/vcfg/releases/tag/v2.35).
 
 Reused the full SHA-256-verified archive of **4,793 original text files**. Primary v2.35 evidence comes from **874 single-version originals**, yielding **2,012 deduplicated boot/trace/crash section snapshots for 237 exact CUSA IDs**. All these originals were uploaded after the public v2.35 release. Mixed-version containers and unversioned sections are excluded, even when the launcher header says v2.35. Repeated uploads and changing snapshots are not independent users or sessions.
 
@@ -282,6 +282,6 @@ Counts for v2.35 and v2.36 come from different evidence pools and are not direct
 
 ## Version-specific release limitations
 
-The [v2.35 release notes](https://github.com/Melnikoff07/vcfg/releases/tag/v2.35) identify memory-pressure crashes for CUSA39420, CUSA10213, CUSA02962 and CUSA04841. They also warn that CUSA10249 on Pro can crash at startup or disable FG; turn FG off there if affected. They describe remaining presentation-queue latency and residual contour flicker. Targeted image-quality fixes and successful memory replays do not establish universal gameplay compatibility.
+The [v2.35 release notes](https://github.com/vcfg-labs/vcfg/releases/tag/v2.35) identify memory-pressure crashes for CUSA39420, CUSA10213, CUSA02962 and CUSA04841. They also warn that CUSA10249 on Pro can crash at startup or disable FG; turn FG off there if affected. They describe remaining presentation-queue latency and residual contour flicker. Targeted image-quality fixes and successful memory replays do not establish universal gameplay compatibility.
 
 For new issues, report the version you actually ran. v2.35 observations remain historical; retest on the current release before claiming a current regression. [Report instructions](CONTRIBUTING.md).

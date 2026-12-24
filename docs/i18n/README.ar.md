@@ -23,11 +23,11 @@
 
 <div align="center">
 
-[![أحدث إصدار](https://img.shields.io/github/v/release/Melnikoff07/vcfg)](https://github.com/Melnikoff07/vcfg/releases/latest)
-[![الرخصة: MIT](https://img.shields.io/github/license/Melnikoff07/vcfg)](../../LICENSE)
+[![أحدث إصدار](https://img.shields.io/github/v/release/vcfg-labs/vcfg)](https://github.com/vcfg-labs/vcfg/releases/latest)
+[![الرخصة: MIT](https://img.shields.io/github/license/vcfg-labs/vcfg)](../../LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
 [![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![التنزيلات](https://img.shields.io/github/downloads/Melnikoff07/vcfg/total)](https://github.com/Melnikoff07/vcfg/releases)
+[![التنزيلات](https://img.shields.io/github/downloads/vcfg-labs/vcfg/total)](https://github.com/vcfg-labs/vcfg/releases)
 
 </div>
 
@@ -59,7 +59,7 @@
 
 هذه ترجمة. النسخة المرجعية هي [ملف README بالإنجليزية](../../README.md). نرحب بالتصحيحات.
 
-**الإصدار الحالي: [v2.37](https://github.com/Melnikoff07/vcfg/releases/tag/v2.37).** لمعرفة طريقة التثبيت والتحديث، اقرأ ملاحظات الإصدار الذي ستثبّته.
+**الإصدار الحالي: [v2.37](https://github.com/vcfg-labs/vcfg/releases/tag/v2.37).** لمعرفة طريقة التثبيت والتحديث، اقرأ ملاحظات الإصدار الذي ستثبّته.
 
 ## ماذا يفعل VCFG
 
@@ -78,7 +78,7 @@
 
 ## التثبيت
 
-1. نزّل `VCFG_vX.pkg` من صفحة [Releases](https://github.com/Melnikoff07/vcfg/releases). ثبّته باستخدام GoldHEN Package Installer، مثلًا من &lrm;`/data/pkg`.
+1. نزّل `VCFG_vX.pkg` من صفحة [Releases](https://github.com/vcfg-labs/vcfg/releases). ثبّته باستخدام GoldHEN Package Installer، مثلًا من &lrm;`/data/pkg`.
 2. فعّل &lrm;**GoldHEN → Settings → Plugins**.
 3. شغّل **VCFG** من الشاشة الرئيسية. عند التشغيل يقوم التطبيق بما يلي:
    - ينسخ الإضافات إلى &lrm;`/data/GoldHEN/plugins/`&lrm;؛
@@ -109,7 +109,7 @@
 - **التعافي بعد الانهيار بسبب نفاد الذاكرة.** يستخدم التشغيل التالي وضع ذاكرة أخف.
 - **تحديث الإضافات من التطبيق.** لا تُثبَّت إلا بعد موافقتك. ويمكنك استعادة الإصدار السابق.
 
-للتحديث، ثبّت **VCFG_v2.37.pkg** من [صفحة الإصدار](https://github.com/Melnikoff07/vcfg/releases/tag/v2.37)، وشغّل VCFG من الشاشة الرئيسية، ثم أغلق اللعبة تمامًا وشغّلها من جديد.
+للتحديث، ثبّت **VCFG_v2.37.pkg** من [صفحة الإصدار](https://github.com/vcfg-labs/vcfg/releases/tag/v2.37)، وشغّل VCFG من الشاشة الرئيسية، ثم أغلق اللعبة تمامًا وشغّلها من جديد.
 أبقِ إضافة VCFG واحدة فقط مفعّلة.
 
 يبقى FG متوقفًا في **CUSA10237** و**CUSA19035**. هما غير مدعومتين حاليًا.
@@ -123,13 +123,13 @@
 
 تعتمد النتيجة على CUSA ID وتحديث اللعبة وطراز الجهاز ووضع الإخراج.
 
-لعبتك ليست في القائمة؟ جرّبها وأخبرنا في Discord أو عبر [نموذج تقرير اللعبة](https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml).
+لعبتك ليست في القائمة؟ جرّبها وأخبرنا في Discord أو عبر [نموذج تقرير اللعبة](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml).
 
 ## جرّب النسخة التجريبية (beta)
 
 تُنشر النسخ التجريبية أولًا في [Discord](https://discord.gg/ARjeXpZAk). انضم للحصول على النسخ المبكرة والتحدث مع المختبرين.
 
-شارك نتيجتك عبر [نموذج تقرير اللعبة](https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml):
+شارك نتيجتك عبر [نموذج تقرير اللعبة](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml):
 اسم اللعبة أو CUSA ID، والجهاز، ومعدل FPS قبل وبعد، وأي مشكلات.
 
 ## المساعدة والمجتمع
@@ -141,7 +141,7 @@
 1. في التطبيق، افتح تبويب &lrm;**04 PLUGIN** واضغط المثلث (**DEBUG LOG**) لتشغيل سجل التصحيح.
 2. شغّل اللعبة واجعل المشكلة تحدث مرة أخرى.
 3. ارجع إلى التطبيق واضغط الدائرة (**REPORT**) لحفظ تقرير. إذا عرض التطبيق معرّف التقرير (`ID: #...`&lrm;)، فدوّنه. ودوّن أيضًا **VCFG ID** الظاهر في أعلى التطبيق.
-4. افتح [نموذج الإبلاغ عن خطأ](https://github.com/Melnikoff07/vcfg/issues/new?template=bug.yml) وأرفق `vcfg_report.txt`. ستجده على ذاكرة USB، أو في &lrm;`/data/vcfg_report.txt` عبر FTP. وإن أمكن، أرفق أيضًا &lrm;`/data/bb_probe/probe.log`.
+4. افتح [نموذج الإبلاغ عن خطأ](https://github.com/vcfg-labs/vcfg/issues/new?template=bug.yml) وأرفق `vcfg_report.txt`. ستجده على ذاكرة USB، أو في &lrm;`/data/vcfg_report.txt` عبر FTP. وإن أمكن، أرفق أيضًا &lrm;`/data/bb_probe/probe.log`.
 
 </div>
 

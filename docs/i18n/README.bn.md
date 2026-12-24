@@ -23,11 +23,11 @@
 
 <div align="center">
 
-[![সর্বশেষ রিলিজ](https://img.shields.io/github/v/release/Melnikoff07/vcfg)](https://github.com/Melnikoff07/vcfg/releases/latest)
-[![লাইসেন্স: MIT](https://img.shields.io/github/license/Melnikoff07/vcfg)](../../LICENSE)
+[![সর্বশেষ রিলিজ](https://img.shields.io/github/v/release/vcfg-labs/vcfg)](https://github.com/vcfg-labs/vcfg/releases/latest)
+[![লাইসেন্স: MIT](https://img.shields.io/github/license/vcfg-labs/vcfg)](../../LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
 [![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![ডাউনলোড](https://img.shields.io/github/downloads/Melnikoff07/vcfg/total)](https://github.com/Melnikoff07/vcfg/releases)
+[![ডাউনলোড](https://img.shields.io/github/downloads/vcfg-labs/vcfg/total)](https://github.com/vcfg-labs/vcfg/releases)
 
 </div>
 
@@ -57,7 +57,7 @@
 
 এটি একটি অনুবাদ। মূল সংস্করণ হলো [ইংরেজি README](../../README.md)। সংশোধন পাঠালে আমরা খুশি হব।
 
-**বর্তমান রিলিজ: [v2.37](https://github.com/Melnikoff07/vcfg/releases/tag/v2.37)।** ইনস্টল ও আপডেটের জন্য আপনি যে ভার্সন ইনস্টল করছেন তার রিলিজ নোট পড়ুন।
+**বর্তমান রিলিজ: [v2.37](https://github.com/vcfg-labs/vcfg/releases/tag/v2.37)।** ইনস্টল ও আপডেটের জন্য আপনি যে ভার্সন ইনস্টল করছেন তার রিলিজ নোট পড়ুন।
 
 ## VCFG কী করে
 
@@ -76,7 +76,7 @@ VCFG এখনো পরীক্ষামূলক। কিছু গেম �
 
 ## ইনস্টল
 
-1. [Releases](https://github.com/Melnikoff07/vcfg/releases) থেকে `VCFG_vX.pkg` ডাউনলোড করুন। GoldHEN Package Installer দিয়ে ইনস্টল করুন, যেমন `/data/pkg` থেকে।
+1. [Releases](https://github.com/vcfg-labs/vcfg/releases) থেকে `VCFG_vX.pkg` ডাউনলোড করুন। GoldHEN Package Installer দিয়ে ইনস্টল করুন, যেমন `/data/pkg` থেকে।
 2. **GoldHEN → Settings → Plugins** চালু করুন।
 3. হোম স্ক্রিন থেকে **VCFG** চালু করুন। চালু হওয়ার সময় অ্যাপটি:
    - প্লাগইনগুলো `/data/GoldHEN/plugins/`-এ কপি করে;
@@ -107,7 +107,7 @@ VCFG সরাতে চাইলে [VCFG বন্ধ করা বা সর�
 - **মেমোরি ফুরিয়ে ক্র্যাশ হলে পুনরুদ্ধার।** পরের বার গেমটি আরও হালকা মেমোরি মোডে চালু হয়।
 - **অ্যাপ থেকে প্লাগইন আপডেট।** আপনি নিশ্চিত করার পরেই কেবল ইনস্টল হয়। আগের ভার্সন ফিরিয়ে আনা যায়।
 
-আপডেট করতে [রিলিজ পেজ](https://github.com/Melnikoff07/vcfg/releases/tag/v2.37) থেকে **VCFG_v2.37.pkg** ইনস্টল করুন, হোম স্ক্রিন থেকে VCFG চালু করুন, তারপর গেম পুরোপুরি বন্ধ করে আবার চালু করুন।
+আপডেট করতে [রিলিজ পেজ](https://github.com/vcfg-labs/vcfg/releases/tag/v2.37) থেকে **VCFG_v2.37.pkg** ইনস্টল করুন, হোম স্ক্রিন থেকে VCFG চালু করুন, তারপর গেম পুরোপুরি বন্ধ করে আবার চালু করুন।
 VCFG-এর কেবল একটি প্লাগইন চালু রাখুন।
 
 **CUSA10237** ও **CUSA19035**-এর জন্য FG বন্ধ থাকে। এগুলো আপাতত সাপোর্ট করা হয় না।
@@ -121,13 +121,13 @@ VCFG-এর কেবল একটি প্লাগইন চালু রা�
 
 ফলাফল নির্ভর করে CUSA ID, গেমের আপডেট, কনসোলের মডেল ও আউটপুট মোডের উপর।
 
-আপনার গেম তালিকায় নেই? পরীক্ষা করে আমাদের Discord-এ বা [গেম রিপোর্ট ফর্মে](https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml) জানান।
+আপনার গেম তালিকায় নেই? পরীক্ষা করে আমাদের Discord-এ বা [গেম রিপোর্ট ফর্মে](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml) জানান।
 
 ## বেটা ব্যবহার করে দেখুন
 
 বেটা ভার্সন প্রথমে [Discord](https://discord.gg/ARjeXpZAk)-এ দেওয়া হয়। আগেভাগে বিল্ড পেতে ও টেস্টারদের সঙ্গে কথা বলতে যোগ দিন।
 
-আপনার ফলাফল [গেম রিপোর্ট ফর্মে](https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml) জানান:
+আপনার ফলাফল [গেম রিপোর্ট ফর্মে](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml) জানান:
 গেমের নাম বা CUSA ID, কনসোল, আগের ও পরের FPS, এবং কোনো সমস্যা থাকলে তা।
 
 ## সাহায্য ও কমিউনিটি
@@ -139,7 +139,7 @@ VCFG-এর কেবল একটি প্লাগইন চালু রা�
 1. অ্যাপে **04 PLUGIN** ট্যাব খুলুন এবং ডিবাগ লগ চালু করতে ট্রায়াঙ্গেল (**DEBUG LOG**) চাপুন।
 2. গেম চালু করে সমস্যাটি আবার ঘটান।
 3. অ্যাপে ফিরে রিপোর্ট সেভ করতে সার্কেল (**REPORT**) চাপুন। অ্যাপ রিপোর্ট ID (`ID: #...`) দেখালে সেটি লিখে রাখুন। অ্যাপের উপরের অংশে থাকা **VCFG ID**-ও লিখে রাখুন।
-4. [বাগ রিপোর্ট ফর্ম](https://github.com/Melnikoff07/vcfg/issues/new?template=bug.yml) খুলে `vcfg_report.txt` যোগ করুন। ফাইলটি আপনার USB ড্রাইভে আছে, অথবা FTP দিয়ে `/data/vcfg_report.txt`-এ পাবেন। সম্ভব হলে `/data/bb_probe/probe.log`-ও যোগ করুন।
+4. [বাগ রিপোর্ট ফর্ম](https://github.com/vcfg-labs/vcfg/issues/new?template=bug.yml) খুলে `vcfg_report.txt` যোগ করুন। ফাইলটি আপনার USB ড্রাইভে আছে, অথবা FTP দিয়ে `/data/vcfg_report.txt`-এ পাবেন। সম্ভব হলে `/data/bb_probe/probe.log`-ও যোগ করুন।
 
 > [!IMPORTANT]
 > issue-তে PSN ID, অ্যাকাউন্টের নাম বা IP ঠিকানা দেবেন না।
