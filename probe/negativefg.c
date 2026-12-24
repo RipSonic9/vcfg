@@ -29,6 +29,7 @@ s32 sceGnmSubmitCommandBuffers(u32 count, void *dcb[], u32 *dcbSz, void *ccb[], 
 s32 sceGnmSubmitCommandBuffersForWorkload(u32 wl, u32 count, void *dcb[], u32 *dcbSz, void *ccb[], u32 *ccbSz);
 s32 sceGnmSubmitDone(void);
 s32 sceVideoOutGetFlipStatus(s32 handle, void *status);
+s32 sceVideoOutWaitVblank(s32 handle);
 typedef s32 (*map_system_fn)(void **, size_t, s32, s32, const char *);
 
 HOOK_INIT(sceKernelAllocateDirectMemory);
@@ -348,6 +349,8 @@ static void *worker(void *unused)
                         if (!seen) sceKernelUsleep(200);
                     }
                     if (seen) g_shown_ok++; else g_shown_late++;
+                    /* v15: deixa o nosso ficar uma atualizacao inteira da TV */
+                    if (seen) sceVideoOutWaitVblank(g_handle);
                 }
             } else { out("a mistura nao voltou\n"); g_stop = 1; }
         } else { out("a GPU nao avisou que terminou (quadro %u, a=%u, %u misturas)\n", seq, *g_fence_a, g_copies); g_stop = 1; }
@@ -517,7 +520,7 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
 {
     (void)argc; (void)argv;
     g_t0 = sceKernelGetProcessTime();
-    out("--- NegativeFG v14 ---\n");
+    out("--- NegativeFG v15 ---\n");
     if (sceKernelDlsym(0x2001, "sceKernelMapNamedSystemFlexibleMemory", (void **)&g_map_system) != 0) g_map_system = 0;
     HOOK32(sceKernelAllocateDirectMemory);
     HOOK32(sceKernelMapDirectMemory);
