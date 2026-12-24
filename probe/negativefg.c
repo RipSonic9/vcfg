@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include "plugin_common.h"
 #include "kernel.h"   /* gerado de blend.s */
+#include "shift.h"    /* gerado de shift.s */
 
 attr_public const char *g_pluginName = "NegativeFG";
 attr_public const char *g_pluginDesc = "teste de quadro extra";
@@ -32,6 +33,7 @@ s32 sceVideoOutGetFlipStatus(s32 handle, void *status);
 s32 sceVideoOutWaitVblank(s32 handle);
 s32 scePadReadState();
 s32 scePadRead();
+s32 sceVideoOutGetVblankStatus(s32 handle, void *status);
 typedef s32 (*map_system_fn)(void **, size_t, s32, s32, const char *);
 
 HOOK_INIT(sceKernelAllocateDirectMemory);
@@ -274,6 +276,7 @@ static void make_blend(void)
     memset(m, 0, 64u * 1024u);
     u8 *base = (u8 *)(((uintptr_t)m + 0xFFu) & ~(uintptr_t)0xFFu);
     memcpy(base, kernel_bin, kernel_bin_len);
+    memcpy(base + 0x1000, shift_bin, shift_bin_len);
     g_fence_a = (volatile u32 *)(base + 0x2000);
     g_fence_b = (volatile u32 *)(base + 0x2040);
     g_gfx = base + 0x3000;
@@ -323,6 +326,54 @@ static void *monitor(void *unused)
     return 0;
 }
 
+/* descricao de imagem 1920x1080 A2R10G10B10, tiled de tela (indice 10) */
+static void image_desc(u32 *t, const u8 *mem)
+{
+    u64 a = (u64)(uintptr_t)mem;
+    t[0] = (u32)(a >> 8);
+    t[1] = ((u32)(a >> 40) & 0xFFu) | (9u << 20);                 /* 2_10_10_10 unorm */
+    t[2] = (1920u - 1u) | ((1080u - 1u) << 14);
+    t[3] = 0xFACu | (10u << 20) | (9u << 28);                     /* xyzw, tiling 10, 2D */
+    t[4] = (1920u - 1u) << 13;
+    t[5] = t[6] = t[7] = 0;
+}
+
+static u32 *shift_dispatch(u32 *p, const u8 *from, u8 *to)
+{
+    u64 code = (u64)(uintptr_t)(g_code + 0x1000);
+    u32 zero3[3] = { 0, 0, 0 }, threads[3] = { 8, 8, 1 }, limits[3] = { 0, 0xFFFFFFFFu, 0xFFFFFFFFu };
+    u32 pgm[2] = { (u32)(code >> 8), (u32)(code >> 40) };
+    u32 rsrc[2] = { 0x002C0082u, 0x000009A0u };
+    u32 user[16];
+    image_desc(user, from);
+    image_desc(user + 8, to);
+    p = flush_caches(p);
+    p = set_sh(p, 0x2E04u, zero3, 3);
+    p = set_sh(p, 0x2E07u, threads, 3);
+    p = set_sh(p, 0x2E0Cu, pgm, 2);
+    p = set_sh(p, 0x2E12u, rsrc, 2);
+    p = set_sh(p, 0x2E15u, limits, 3);
+    p = set_sh(p, 0x2E40u, user, 16);
+    *p++ = 0xC0031502u; *p++ = 240u; *p++ = 135u; *p++ = 1; *p++ = 1;
+    *p++ = 0xC0004602u; *p++ = 0x00000407u;
+    return flush_caches(p);
+}
+
+static u64 vblank_now(void)
+{
+    u64 v[8];
+    memset(v, 0, sizeof(v));
+    return sceVideoOutGetVblankStatus(g_handle, v) == 0 ? v[0] : 0;
+}
+
+/* qual buffer esta na tela agora (-9 = erro) */
+static s32 on_screen(void)
+{
+    u64 st[16];
+    memset(st, 0, sizeof(st));
+    return sceVideoOutGetFlipStatus(g_handle, st) == 0 ? ((s32 *)st)[14] : -9;
+}
+
 /* thread: espera o desenho, mistura, mostra o nosso e SO ENTAO solta o flip do jogo */
 static void *worker(void *unused)
 {
@@ -334,6 +385,9 @@ static void *worker(void *unused)
         __sync_synchronize();
         int say = seq <= 3u;
         if (g_j.after) {                                  /* modo B */
+            static u32 frames, samples;
+            int probe = 0; (void)frames;
+            u64 v0 = probe ? vblank_now() : 0;
             if (wait_cpu(g_fence_a, seq, 250000u, &g_gpu_us)) {
                 u64 st[16];
                 u64 t0 = sceKernelGetProcessTime();
@@ -343,21 +397,31 @@ static void *worker(void *unused)
                     seen = sceVideoOutGetFlipStatus(g_handle, st) == 0 && ((s32 *)st)[14] == (s32)g_j.index;
                     if (!seen) sceKernelUsleep(200);
                 }
-                u32 d[128], *p = d;
+                u32 d[256], *p = d;
                 u64 src = (u64)(uintptr_t)g_bufs[g_j.index], dst = (u64)(uintptr_t)g_extra_mem;
-                for (u32 done = 0; done < g_copy_len; done += 0x100000u) {
-                    u32 n = g_copy_len - done > 0x100000u ? 0x100000u : g_copy_len - done;
-                    *p++ = 0xC0055000u; *p++ = 0x80000000u; *p++ = (u32)(src + done); *p++ = (u32)((src + done) >> 32);
-                    *p++ = (u32)(dst + done); *p++ = (u32)((dst + done) >> 32); *p++ = n;
-                }
+                (void)src;
+                p = shift_dispatch(p, g_bufs[g_j.index], g_extra_mem);
                 *p++ = 0xC0055000u; *p++ = 0xC0000000u; *p++ = 0xFFF003FFu; *p++ = 0; *p++ = (u32)dst; *p++ = (u32)(dst >> 32); *p++ = 0x10000u;
                 u64 fb = (u64)(uintptr_t)g_fence_b;
                 *p++ = 0xC0033700u; *p++ = 0x00100500u; *p++ = (u32)fb; *p++ = (u32)(fb >> 32); *p++ = seq;
                 ring_push(d, (u32)(p - d));
                 if (wait_cpu(g_fence_b, seq, 20000u, &g_blend_us)) {
+                    u64 v1 = probe ? vblank_now() : 0;
+                    s32 c1 = probe ? on_screen() : 0;
                     s32 f = sceVideoOutSubmitFlip(g_handle, g_extra_index, g_j.mode ? (s32)g_j.mode : 1, g_j.arg);
                     if (f < 0) { g_errors++; g_last_error = f; }
                     g_copies++;
+                    if (probe) {                          /* olha as 3 atualizacoes seguintes */
+                        s32 c[3]; u64 v[3];
+                        for (int i = 0; i < 3; i++) {
+                            sceVideoOutWaitVblank(g_handle);
+                            sceKernelUsleep(1000);
+                            v[i] = vblank_now(); c[i] = on_screen();
+                        }
+                        samples++;
+                        out("amostra real=%u: gpu pronta v0, copia enviada +%d (tela %d), depois +%d:%d +%d:%d +%d:%d r=0x%x\n",
+                            g_j.index, (int)(v1 - v0), c1, (int)(v[0] - v0), c[0], (int)(v[1] - v0), c[1], (int)(v[2] - v0), c[2], f);
+                    }
                 } else { out("a copia nao voltou\n"); g_stop = 1; }
             } else out("quadro %u demorou demais\n", seq);
             g_done_job = seq;
@@ -610,7 +674,7 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
 {
     (void)argc; (void)argv;
     g_t0 = sceKernelGetProcessTime();
-    out("--- NegativeFG v23 (modo B igual v20) ---\n");
+    out("--- NegativeFG v25 (modo B desloca a imagem) ---\n");
     if (sceKernelDlsym(0x2001, "sceKernelMapNamedSystemFlexibleMemory", (void **)&g_map_system) != 0) g_map_system = 0;
     HOOK32(sceKernelAllocateDirectMemory);
     HOOK32(sceKernelMapDirectMemory);
