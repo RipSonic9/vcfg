@@ -30,12 +30,16 @@ s32 sceGnmSubmitCommandBuffersForWorkload(u32 wl, u32 count, void *dcb[], u32 *d
 s32 sceGnmSubmitDone(void);
 s32 sceVideoOutGetFlipStatus(s32 handle, void *status);
 s32 sceVideoOutWaitVblank(s32 handle);
+s32 scePadReadState();
+s32 scePadRead();
 typedef s32 (*map_system_fn)(void **, size_t, s32, s32, const char *);
 
 HOOK_INIT(sceKernelAllocateDirectMemory);
 HOOK_INIT(sceKernelMapDirectMemory);
 HOOK_INIT(sceVideoOutRegisterBuffers);
 HOOK_INIT(sceVideoOutSetFlipRate);
+HOOK_INIT(scePadReadState);
+HOOK_INIT(scePadRead);
 HOOK_INIT(sceGnmSubmitCommandBuffers);
 HOOK_INIT(sceGnmSubmitCommandBuffersForWorkload);
 HOOK_INIT(sceGnmSubmitDone);
@@ -280,12 +284,13 @@ typedef struct { void *dcb[20], *ccb[20]; u32 dsz[20], csz[20]; u32 count; } Sub
 
 static u64 g_gpu_us, g_blend_us, g_hold_us;
 static volatile u32 g_job, g_done_job;
+static volatile int g_enabled = 1;
+static volatile u64 g_mark_until;           /* marca rosa nos primeiros 8 s depois de ligar */
 static volatile u64 g_mix_us, g_real_us;
 static volatile u32 g_mix_shows, g_real_shows, g_shown_ok, g_shown_late;
 s32 sceVideoOutGetFlipStatus(s32 handle, void *status);
 static volatile OrbisPthread g_worker_id;
-static struct { u32 index, prev, mode; s64 arg; u32 *tail; int cpu; } g_j;
-static volatile int g_fast;   /* /data/nfg_30 existe: o real sai pela CPU, sem prender o jogo */
+static struct { u32 index, prev, mode; s64 arg; u32 *tail; } g_j;
 
 /* espera a CPU ver o numero; devolve 0 se passar do limite */
 static int wait_cpu(volatile u32 *at, u32 value, u32 limit_us, u64 *acc)
@@ -327,11 +332,13 @@ static void *worker(void *unused)
         if (seq == g_done_job) { sceKernelUsleep(100); continue; }
         __sync_synchronize();
         int say = seq <= 3u;
-        if (wait_cpu(g_fence_a, seq, 100000u, &g_gpu_us)) {
+        if (wait_cpu(g_fence_a, seq, 250000u, &g_gpu_us)) {
             u32 d[256], *p = blend(d, g_bufs[g_j.prev], g_bufs[g_j.index], g_extra_mem, g_copy_len & ~1023u, 0x5FF7FDFFu);
             /* marca rosa: 64 KB no comeco do quadro misturado */
             u64 mk = (u64)(uintptr_t)g_extra_mem;
-            *p++ = 0xC0055000u; *p++ = 0xC0000000u; *p++ = 0xFFF003FFu; *p++ = 0; *p++ = (u32)mk; *p++ = (u32)(mk >> 32); *p++ = 0x10000u;
+            if (sceKernelGetProcessTime() < g_mark_until) {
+                *p++ = 0xC0055000u; *p++ = 0xC0000000u; *p++ = 0xFFF003FFu; *p++ = 0; *p++ = (u32)mk; *p++ = (u32)(mk >> 32); *p++ = 0x10000u;
+            }
             u64 fb = (u64)(uintptr_t)g_fence_b;
             *p++ = 0xC0033700u; *p++ = 0x00100500u; *p++ = (u32)fb; *p++ = (u32)(fb >> 32); *p++ = seq;
             ring_push(d, (u32)(p - d));
@@ -353,13 +360,8 @@ static void *worker(void *unused)
                     /* v15: deixa o nosso ficar uma atualizacao inteira da TV */
                     if (seen) sceVideoOutWaitVblank(g_handle);
                 }
-            } else { out("a mistura nao voltou\n"); g_stop = 1; *g_fence_b = seq; }
-        } else { out("a GPU nao avisou que terminou (quadro %u, a=%u, %u misturas)\n", seq, *g_fence_a, g_copies); g_stop = 1; *g_fence_b = seq; }
-        if (g_j.cpu) {                                   /* modo 30: o quadro real sai pela CPU */
-            s32 r = sceVideoOutSubmitFlip(g_handle, (s32)g_j.index, g_j.mode ? (s32)g_j.mode : 1, g_j.arg);
-            if (r < 0) { g_errors++; g_last_error = r; g_stop = 1; }
-            if (say) out("thread: flip real pela CPU 0x%08x\n", r);
-        } else {
+            } else { out("a mistura nao voltou\n"); g_stop = 1; }
+        } else { out("quadro %u demorou demais, sem mistura\n", seq); }
         if (say) out("thread: soltando o flip do quadro %u\n", seq);
         void *t[1] = { g_j.tail };
         u32 sz[1] = { 256u };
@@ -368,7 +370,6 @@ static void *worker(void *unused)
             1u, t, sz, 0, 0, (u32)g_handle, g_j.index, g_j.mode, g_j.arg);
         if (r != 0) { g_errors++; g_last_error = r; g_stop = 1; }
         if (say) out("thread: quadro %u solto 0x%08x\n", seq, r);
-        }
         g_done_job = seq;
     }
     return 0;
@@ -396,19 +397,14 @@ static int pace(u32 index, u32 mode, s64 arg, u32 count, void *dcb[], u32 *dcbSz
         OrbisPthread mon;
         out("monitor: 0x%08x\n", scePthreadCreate(&mon, 0, monitor, 0, "nfg_tela"));
     }
-    if (g_extra_index < 0 || !g_code || !g_copy_len || t < 90000000ull || g_phase) return 0;
-    if (!g_phase_start) { g_phase_start = now; g_fast = 1;   /* v18: sempre no modo 30 */ out("LIGADO por 20 s, modo %s\n", g_fast ? "30 (experimental)" : "v15"); }
+    if (g_extra_index < 0 || !g_code || !g_copy_len || t < 40000000ull || g_stop || !g_enabled) return 0;
+    if (!g_phase_start) { g_phase_start = now; g_mark_until = now + 8000000ull; out("LIGADO (L3+R3 por 1 s liga/desliga)\n"); }
     g_flips++;
-    if (now - g_phase_start >= 20000000ull || g_stop) {
-        out("resumo: jogo %.1f fps, misturas %u, espera GPU %.2f ms, mistura %.2f ms, jogo segurado %.2f ms, flip estranho %u, erros %u (0x%08x)\n",
-            g_flips / ((double)(now - g_phase_start) / 1000000.0), g_copies,
-            g_copies ? g_gpu_us / 1000.0 / g_copies : 0.0, g_copies ? g_blend_us / 1000.0 / g_copies : 0.0, g_copies ? g_hold_us / 1000.0 / g_copies : 0.0,
-            g_bad_tail, g_errors, g_last_error);
-        out("tela: nosso apareceu %u vezes (media %.1f ms), do jogo %u vezes (media %.1f ms), modo de flip %u\n",
-            g_mix_shows, g_mix_shows ? g_mix_us / 1000.0 / g_mix_shows : 0.0,
-            g_real_shows, g_real_shows ? g_real_us / 1000.0 / g_real_shows : 0.0, mode);
-        out("ritmo: nosso confirmado na tela %u, nao confirmado %u\n", g_shown_ok, g_shown_late);
-        g_phase = 1; out("FIM, tudo desligado\n"); return 0;
+    if (now - g_phase_start >= 30000000ull) {
+        out("30 s: jogo %.1f fps, misturas %u, nosso apareceu %u (media %.1f ms)\n",
+            g_flips / ((double)(now - g_phase_start) / 1000000.0), g_copies, g_mix_shows,
+            g_mix_shows ? g_mix_us / 1000.0 / g_mix_shows : 0.0);
+        g_flips = g_copies = g_mix_shows = g_real_shows = 0; g_mix_us = g_real_us = 0; g_phase_start = now;
     }
     if (prev >= 16u || index >= 16u || prev == index || !g_bufs[prev] || !g_bufs[index]) return 0;
     if (!count || count > 16u || !dcb || !dcbSz) return 0;
@@ -426,10 +422,6 @@ static int pace(u32 index, u32 mode, s64 arg, u32 count, void *dcb[], u32 *dcbSz
     u64 fa = (u64)(uintptr_t)g_fence_a;
     *q++ = 0xC0044700u; *q++ = 0x00030514u; *q++ = (u32)fa; *q++ = ((u32)(fa >> 32) & 0xFFFFu) | 0x20000000u;
     *q++ = seq; *q++ = 0;
-    static u32 told_type;
-    if (!told_type++) out("tipo do pacote de flip: %08x\n", tail[1]);
-    int cpu = g_fast && tail[1] == 0x68750777u;          /* so no flip simples, sem aviso pro jogo */
-    if (cpu) q = wait_mem(q, g_fence_b, seq);
 
     void *bd[20], *bc[20];
     u32 bds[20], bcs[20], k = 0;
@@ -447,7 +439,7 @@ static int pace(u32 index, u32 mode, s64 arg, u32 count, void *dcb[], u32 *dcbSz
     if (r != 0) { g_errors++; g_last_error = r; g_stop = 1; return 0; }   /* nada foi entregue: flip normal */
 
     /* o desenho ja foi; a thread cuida do resto e o hook NAO chama o flip original */
-    g_j.index = index; g_j.prev = prev; g_j.mode = mode; g_j.arg = arg; g_j.tail = tail; g_j.cpu = cpu;
+    g_j.index = index; g_j.prev = prev; g_j.mode = mode; g_j.arg = arg; g_j.tail = tail;
     (void)n;
     __sync_synchronize();
     g_job = seq;
@@ -457,7 +449,7 @@ static int pace(u32 index, u32 mode, s64 arg, u32 count, void *dcb[], u32 *dcbSz
 /* nada do jogo passa na frente do flip que a thread ainda nao soltou */
 static void in_order(const char *who)
 {
-    if (g_job == g_done_job || g_j.cpu) return;       /* modo 30 nao tem flip preso na fila */
+    if (g_job == g_done_job) return;
     static u32 told;
     if (scePthreadSelf() == g_worker_id) {             /* a propria thread nunca espera por ela mesma */
         if (told++ < 6u) out("a thread passou por %s\n", who);
@@ -489,6 +481,36 @@ static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitDone_hook(void)
 {
     /* v12: nao segura o SubmitDone; so o proximo desenho precisa esperar o flip */
     return HOOK_CONTINUE(sceGnmSubmitDone, s32 (*)(void));
+}
+
+/* segurar L3 + R3 por 1 s liga/desliga */
+static void buttons(u32 b)
+{
+    static u64 since;
+    static int fired;
+    if ((b & 0x6u) != 0x6u) { since = 0; fired = 0; return; }
+    u64 now = sceKernelGetProcessTime();
+    if (!since) since = now;
+    if (!fired && now - since > 1000000ull) {
+        fired = 1;
+        g_enabled = !g_enabled;
+        g_mark_until = g_enabled ? now + 8000000ull : 0;
+        out("botao: %s\n", g_enabled ? "LIGADO" : "desligado");
+    }
+}
+
+static s32 __attribute__((force_align_arg_pointer)) scePadReadState_hook(s32 handle, void *data)
+{
+    s32 r = HOOK_CONTINUE(scePadReadState, s32 (*)(s32, void *), handle, data);
+    if (r == 0 && data) buttons(*(u32 *)data);
+    return r;
+}
+
+static s32 __attribute__((force_align_arg_pointer)) scePadRead_hook(s32 handle, void *data, s32 num)
+{
+    s32 r = HOOK_CONTINUE(scePadRead, s32 (*)(s32, void *, s32), handle, data, num);
+    if (r > 0 && data) buttons(*(u32 *)data);
+    return r;
 }
 
 static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitAndFlipCommandBuffers_hook(u32 count, void *dcb[],
@@ -531,12 +553,14 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
 {
     (void)argc; (void)argv;
     g_t0 = sceKernelGetProcessTime();
-    out("--- NegativeFG v18 ---\n");
+    out("--- NegativeFG v19 ---\n");
     if (sceKernelDlsym(0x2001, "sceKernelMapNamedSystemFlexibleMemory", (void **)&g_map_system) != 0) g_map_system = 0;
     HOOK32(sceKernelAllocateDirectMemory);
     HOOK32(sceKernelMapDirectMemory);
     HOOK32(sceVideoOutRegisterBuffers);
     HOOK32(sceVideoOutSetFlipRate);
+    HOOK32(scePadReadState);
+    HOOK32(scePadRead);
     HOOK32(sceGnmSubmitCommandBuffers);
     HOOK32(sceGnmSubmitCommandBuffersForWorkload);
     HOOK32(sceGnmSubmitDone);
