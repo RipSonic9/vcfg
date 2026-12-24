@@ -374,14 +374,6 @@ static void *worker(void *unused)
     return 0;
 }
 
-static int exists(const char *path)
-{
-    int fd = open(path, O_RDONLY);
-    if (fd < 0) return 0;
-    close(fd);
-    return 1;
-}
-
 /* chamado antes de cada flip do jogo (20 s ligado, aos 90 s).
    1) entrega o desenho do jogo SEM o flip, 2) espera a GPU, 3) mistura e mostra o nosso,
    4) deixa o hook soltar o pacote de flip original, com o mesmo indice. */
@@ -405,7 +397,7 @@ static int pace(u32 index, u32 mode, s64 arg, u32 count, void *dcb[], u32 *dcbSz
         out("monitor: 0x%08x\n", scePthreadCreate(&mon, 0, monitor, 0, "nfg_tela"));
     }
     if (g_extra_index < 0 || !g_code || !g_copy_len || t < 90000000ull || g_phase) return 0;
-    if (!g_phase_start) { g_phase_start = now; g_fast = exists("/data/nfg_30") || exists("/data/nfg_30.txt"); out("LIGADO por 20 s, modo %s\n", g_fast ? "30 (experimental)" : "v15"); }
+    if (!g_phase_start) { g_phase_start = now; g_fast = 1;   /* v18: sempre no modo 30 */ out("LIGADO por 20 s, modo %s\n", g_fast ? "30 (experimental)" : "v15"); }
     g_flips++;
     if (now - g_phase_start >= 20000000ull || g_stop) {
         out("resumo: jogo %.1f fps, misturas %u, espera GPU %.2f ms, mistura %.2f ms, jogo segurado %.2f ms, flip estranho %u, erros %u (0x%08x)\n",
@@ -539,7 +531,7 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
 {
     (void)argc; (void)argv;
     g_t0 = sceKernelGetProcessTime();
-    out("--- NegativeFG v17 ---\n");
+    out("--- NegativeFG v18 ---\n");
     if (sceKernelDlsym(0x2001, "sceKernelMapNamedSystemFlexibleMemory", (void **)&g_map_system) != 0) g_map_system = 0;
     HOOK32(sceKernelAllocateDirectMemory);
     HOOK32(sceKernelMapDirectMemory);
