@@ -25,8 +25,8 @@
 
 [![أحدث إصدار](https://img.shields.io/github/v/release/vcfg-labs/vcfg)](https://github.com/vcfg-labs/vcfg/releases/latest)
 [![الرخصة: MIT](https://img.shields.io/github/license/vcfg-labs/vcfg)](../../LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
+[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
 [![التنزيلات](https://img.shields.io/github/downloads/vcfg-labs/vcfg/total)](https://github.com/vcfg-labs/vcfg/releases)
 
 </div>
@@ -127,14 +127,14 @@
 
 ## جرّب النسخة التجريبية (beta)
 
-تُنشر النسخ التجريبية أولًا في [Discord](https://discord.gg/ARjeXpZAk). انضم للحصول على النسخ المبكرة والتحدث مع المختبرين.
+تُنشر النسخ التجريبية أولًا في [Discord](https://discord.gg/bVuF8YxXMT). انضم للحصول على النسخ المبكرة والتحدث مع المختبرين.
 
 شارك نتيجتك عبر [نموذج تقرير اللعبة](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml):
 اسم اللعبة أو CUSA ID، والجهاز، ومعدل FPS قبل وبعد، وأي مشكلات.
 
 ## المساعدة والمجتمع
 
-اطرح أسئلتك وشارك نتائج تجاربك في [Discord](https://discord.gg/ARjeXpZAk).
+اطرح أسئلتك وشارك نتائج تجاربك في [Discord](https://discord.gg/bVuF8YxXMT).
 
 ## الإبلاغ عن خطأ
 

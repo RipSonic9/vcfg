@@ -25,8 +25,8 @@
 
 [![Последний релиз](https://img.shields.io/github/v/release/vcfg-labs/vcfg)](https://github.com/vcfg-labs/vcfg/releases/latest)
 [![Лицензия: MIT](https://img.shields.io/github/license/vcfg-labs/vcfg)](LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
+[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
 [![Загрузки](https://img.shields.io/github/downloads/vcfg-labs/vcfg/total)](https://github.com/vcfg-labs/vcfg/releases)
 
 </div>
@@ -125,14 +125,14 @@ VCFG — эксперимент. Одни игры работают хорошо
 
 ## Попробовать бету
 
-Беты сначала выходят в [Discord](https://discord.gg/ARjeXpZAk). Заходите за ранними сборками и общением с тестерами.
+Беты сначала выходят в [Discord](https://discord.gg/bVuF8YxXMT). Заходите за ранними сборками и общением с тестерами.
 
 Расскажите о результате через [форму отчёта об игре](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml):
 название игры или CUSA ID, консоль, FPS до и после, проблемы.
 
 ## Помощь и сообщество
 
-Вопросы и результаты тестов — в [Discord](https://discord.gg/ARjeXpZAk).
+Вопросы и результаты тестов — в [Discord](https://discord.gg/bVuF8YxXMT).
 
 ## Сообщить об ошибке
 

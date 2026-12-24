@@ -25,8 +25,8 @@
 
 [![Última versión](https://img.shields.io/github/v/release/vcfg-labs/vcfg)](https://github.com/vcfg-labs/vcfg/releases/latest)
 [![Licencia: MIT](https://img.shields.io/github/license/vcfg-labs/vcfg)](../../LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
+[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
 [![Descargas](https://img.shields.io/github/downloads/vcfg-labs/vcfg/total)](https://github.com/vcfg-labs/vcfg/releases)
 
 </div>
@@ -125,14 +125,14 @@ El resultado depende del CUSA ID, de la actualización del juego, del modelo de 
 
 ## Prueba la beta
 
-Las betas se publican primero en [Discord](https://discord.gg/ARjeXpZAk). Únete para recibir versiones tempranas y hablar con los testers.
+Las betas se publican primero en [Discord](https://discord.gg/bVuF8YxXMT). Únete para recibir versiones tempranas y hablar con los testers.
 
 Comparte tu resultado con el [formulario de informe de juego](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml):
 nombre del juego o CUSA ID, consola, FPS antes y después, y cualquier problema.
 
 ## Ayuda y comunidad
 
-Haz preguntas y comparte tus pruebas en [Discord](https://discord.gg/ARjeXpZAk).
+Haz preguntas y comparte tus pruebas en [Discord](https://discord.gg/bVuF8YxXMT).
 
 ## Informar de un error
 

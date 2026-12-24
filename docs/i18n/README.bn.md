@@ -25,8 +25,8 @@
 
 [![সর্বশেষ রিলিজ](https://img.shields.io/github/v/release/vcfg-labs/vcfg)](https://github.com/vcfg-labs/vcfg/releases/latest)
 [![লাইসেন্স: MIT](https://img.shields.io/github/license/vcfg-labs/vcfg)](../../LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
+[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
 [![ডাউনলোড](https://img.shields.io/github/downloads/vcfg-labs/vcfg/total)](https://github.com/vcfg-labs/vcfg/releases)
 
 </div>
@@ -125,14 +125,14 @@ VCFG-এর কেবল একটি প্লাগইন চালু রা�
 
 ## বেটা ব্যবহার করে দেখুন
 
-বেটা ভার্সন প্রথমে [Discord](https://discord.gg/ARjeXpZAk)-এ দেওয়া হয়। আগেভাগে বিল্ড পেতে ও টেস্টারদের সঙ্গে কথা বলতে যোগ দিন।
+বেটা ভার্সন প্রথমে [Discord](https://discord.gg/bVuF8YxXMT)-এ দেওয়া হয়। আগেভাগে বিল্ড পেতে ও টেস্টারদের সঙ্গে কথা বলতে যোগ দিন।
 
 আপনার ফলাফল [গেম রিপোর্ট ফর্মে](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml) জানান:
 গেমের নাম বা CUSA ID, কনসোল, আগের ও পরের FPS, এবং কোনো সমস্যা থাকলে তা।
 
 ## সাহায্য ও কমিউনিটি
 
-প্রশ্ন করুন এবং পরীক্ষার ফলাফল জানান [Discord](https://discord.gg/ARjeXpZAk)-এ।
+প্রশ্ন করুন এবং পরীক্ষার ফলাফল জানান [Discord](https://discord.gg/bVuF8YxXMT)-এ।
 
 ## বাগ রিপোর্ট করুন
 

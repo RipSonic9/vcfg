@@ -25,8 +25,8 @@
 
 [![नई रिलीज़](https://img.shields.io/github/v/release/vcfg-labs/vcfg)](https://github.com/vcfg-labs/vcfg/releases/latest)
 [![लाइसेंस: MIT](https://img.shields.io/github/license/vcfg-labs/vcfg)](../../LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
+[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
 [![डाउनलोड](https://img.shields.io/github/downloads/vcfg-labs/vcfg/total)](https://github.com/vcfg-labs/vcfg/releases)
 
 </div>
@@ -125,14 +125,14 @@ VCFG का सिर्फ़ एक प्लगइन चालू रखे�
 
 ## बीटा आज़माएँ
 
-बीटा वर्शन सबसे पहले [Discord](https://discord.gg/ARjeXpZAk) पर आते हैं। शुरुआती बिल्ड पाने और टेस्टर्स से बात करने के लिए जुड़ें।
+बीटा वर्शन सबसे पहले [Discord](https://discord.gg/bVuF8YxXMT) पर आते हैं। शुरुआती बिल्ड पाने और टेस्टर्स से बात करने के लिए जुड़ें।
 
 अपना नतीजा [गेम रिपोर्ट फ़ॉर्म](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml) से बताएँ:
 गेम का नाम या CUSA ID, कंसोल, पहले और बाद का FPS, और कोई भी समस्या।
 
 ## मदद और कम्युनिटी
 
-सवाल पूछें और टेस्ट के नतीजे [Discord](https://discord.gg/ARjeXpZAk) पर साझा करें।
+सवाल पूछें और टेस्ट के नतीजे [Discord](https://discord.gg/bVuF8YxXMT) पर साझा करें।
 
 ## बग की रिपोर्ट करें
 

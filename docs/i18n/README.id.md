@@ -25,8 +25,8 @@
 
 [![Rilis terbaru](https://img.shields.io/github/v/release/vcfg-labs/vcfg)](https://github.com/vcfg-labs/vcfg/releases/latest)
 [![Lisensi: MIT](https://img.shields.io/github/license/vcfg-labs/vcfg)](../../LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
+[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
 [![Unduhan](https://img.shields.io/github/downloads/vcfg-labs/vcfg/total)](https://github.com/vcfg-labs/vcfg/releases)
 
 </div>
@@ -125,14 +125,14 @@ Game kamu tidak ada di daftar? Coba dan beri tahu kami di Discord atau lewat [fo
 
 ## Coba versi beta
 
-Versi beta dirilis lebih dulu di [Discord](https://discord.gg/ARjeXpZAk). Gabung untuk mendapatkan build awal dan mengobrol dengan para penguji.
+Versi beta dirilis lebih dulu di [Discord](https://discord.gg/bVuF8YxXMT). Gabung untuk mendapatkan build awal dan mengobrol dengan para penguji.
 
 Bagikan hasilmu lewat [formulir laporan game](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml):
 nama game atau CUSA ID, konsol, FPS sebelum dan sesudah, serta masalah yang muncul.
 
 ## Bantuan dan komunitas
 
-Ajukan pertanyaan dan bagikan hasil uji di [Discord](https://discord.gg/ARjeXpZAk).
+Ajukan pertanyaan dan bagikan hasil uji di [Discord](https://discord.gg/bVuF8YxXMT).
 
 ## Melaporkan bug
 

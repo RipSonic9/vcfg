@@ -25,8 +25,8 @@
 
 [![最新版本](https://img.shields.io/github/v/release/vcfg-labs/vcfg)](https://github.com/vcfg-labs/vcfg/releases/latest)
 [![许可证：MIT](https://img.shields.io/github/license/vcfg-labs/vcfg)](../../LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
+[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
 [![下载量](https://img.shields.io/github/downloads/vcfg-labs/vcfg/total)](https://github.com/vcfg-labs/vcfg/releases)
 
 </div>
@@ -125,14 +125,14 @@ VCFG 仍处于实验阶段。有些游戏运行良好，有些会出现画面瑕
 
 ## 试用测试版
 
-测试版会先在 [Discord](https://discord.gg/ARjeXpZAk) 发布。加入后可以获取早期版本，并与测试者交流。
+测试版会先在 [Discord](https://discord.gg/bVuF8YxXMT) 发布。加入后可以获取早期版本，并与测试者交流。
 
 请通过[游戏报告表单](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml)分享你的结果：
 游戏名称或 CUSA ID、主机型号、使用前后的 FPS，以及遇到的问题。
 
 ## 帮助与社区
 
-欢迎在 [Discord](https://discord.gg/ARjeXpZAk) 提问和分享测试结果。
+欢迎在 [Discord](https://discord.gg/bVuF8YxXMT) 提问和分享测试结果。
 
 ## 报告问题
 

@@ -4,7 +4,7 @@
 
 Do not open a public issue for a security problem.
 Use GitHub private vulnerability reporting: open the **Security** tab of this repository and click **Report a vulnerability**.
-If that is not available, send a direct message to a maintainer in [Discord](https://discord.gg/ARjeXpZAk) and ask for a private channel.
+If that is not available, send a direct message to a maintainer in [Discord](https://discord.gg/bVuF8YxXMT) and ask for a private channel.
 
 Tell us the VCFG version, the console model, what you found and how to reproduce it.
 Do not include personal data in the report.
