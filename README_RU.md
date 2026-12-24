@@ -23,11 +23,11 @@
 
 <div align="center">
 
-[![Последний релиз](https://img.shields.io/github/v/release/Melnikoff07/vcfg)](https://github.com/Melnikoff07/vcfg/releases/latest)
-[![Лицензия: MIT](https://img.shields.io/github/license/Melnikoff07/vcfg)](LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![Загрузки](https://img.shields.io/github/downloads/Melnikoff07/vcfg/total)](https://github.com/Melnikoff07/vcfg/releases)
+[![Последний релиз](https://img.shields.io/github/v/release/vcfg-labs/vcfg)](https://github.com/vcfg-labs/vcfg/releases/latest)
+[![Лицензия: MIT](https://img.shields.io/github/license/vcfg-labs/vcfg)](LICENSE)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
+[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
+[![Загрузки](https://img.shields.io/github/downloads/vcfg-labs/vcfg/total)](https://github.com/vcfg-labs/vcfg/releases)
 
 </div>
 
@@ -57,7 +57,7 @@
 
 Это перевод. Основная версия — [README на английском](README.md). Нашли ошибку? Присылайте исправления.
 
-**Актуальный релиз: [v2.37](https://github.com/Melnikoff07/vcfg/releases/tag/v2.37).** Как установить и обновить, читайте в примечаниях к той версии, которую ставите.
+**Актуальный релиз: [v2.37](https://github.com/vcfg-labs/vcfg/releases/tag/v2.37).** Как установить и обновить, читайте в примечаниях к той версии, которую ставите.
 
 ## Что делает VCFG
 
@@ -76,7 +76,7 @@ VCFG — эксперимент. Одни игры работают хорошо
 
 ## Установка
 
-1. Скачайте `VCFG_vX.pkg` из [Releases](https://github.com/Melnikoff07/vcfg/releases). Установите его через GoldHEN Package Installer, например из `/data/pkg`.
+1. Скачайте `VCFG_vX.pkg` из [Releases](https://github.com/vcfg-labs/vcfg/releases). Установите его через GoldHEN Package Installer, например из `/data/pkg`.
 2. Включите **GoldHEN → Settings → Plugins**.
 3. Запустите **VCFG** с главного экрана. При запуске приложение:
    - копирует плагины в `/data/GoldHEN/plugins/`;
@@ -107,7 +107,7 @@ VCFG — эксперимент. Одни игры работают хорошо
 - **Восстановление после вылетов из-за нехватки памяти.** Следующий запуск идёт в более лёгком режиме памяти.
 - **Обновление плагинов из приложения.** Они ставятся только после вашего подтверждения. Прошлую версию можно вернуть.
 
-Чтобы обновиться, установите **VCFG_v2.37.pkg** из [релиза](https://github.com/Melnikoff07/vcfg/releases/tag/v2.37), запустите VCFG с главного экрана, затем полностью перезапустите игру.
+Чтобы обновиться, установите **VCFG_v2.37.pkg** из [релиза](https://github.com/vcfg-labs/vcfg/releases/tag/v2.37), запустите VCFG с главного экрана, затем полностью перезапустите игру.
 Оставьте активным только один плагин VCFG.
 
 Для **CUSA10237** и **CUSA19035** FG остаётся выключенным. Сейчас они не поддерживаются.
@@ -121,25 +121,25 @@ VCFG — эксперимент. Одни игры работают хорошо
 
 Результат зависит от CUSA ID, версии игры, модели консоли и режима вывода.
 
-Вашей игры нет в таблице? Проверьте её и напишите в Discord или через [форму отчёта об игре](https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml).
+Вашей игры нет в таблице? Проверьте её и напишите в Discord или через [форму отчёта об игре](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml).
 
 ## Попробовать бету
 
-Беты сначала выходят в [Discord](https://discord.gg/ARjeXpZAk). Заходите за ранними сборками и общением с тестерами.
+Беты сначала выходят в [Discord](https://discord.gg/bVuF8YxXMT). Заходите за ранними сборками и общением с тестерами.
 
-Расскажите о результате через [форму отчёта об игре](https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml):
+Расскажите о результате через [форму отчёта об игре](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml):
 название игры или CUSA ID, консоль, FPS до и после, проблемы.
 
 ## Помощь и сообщество
 
-Вопросы и результаты тестов — в [Discord](https://discord.gg/ARjeXpZAk).
+Вопросы и результаты тестов — в [Discord](https://discord.gg/bVuF8YxXMT).
 
 ## Сообщить об ошибке
 
 1. В приложении откройте вкладку **04 PLUGIN** и нажмите треугольник (**DEBUG LOG**), чтобы включить подробный лог.
 2. Запустите игру и повторите проблему.
 3. Вернитесь в приложение и нажмите кружок (**REPORT**), чтобы сохранить отчёт. Если приложение показало ID отчёта (`ID: #...`), запишите его. Запишите и **VCFG ID** из шапки приложения.
-4. Откройте [форму сообщения об ошибке](https://github.com/Melnikoff07/vcfg/issues/new?template=bug.yml) и приложите `vcfg_report.txt`. Он лежит на вашей флешке или доступен по FTP: `/data/vcfg_report.txt`. Если можете, приложите и `/data/bb_probe/probe.log`.
+4. Откройте [форму сообщения об ошибке](https://github.com/vcfg-labs/vcfg/issues/new?template=bug.yml) и приложите `vcfg_report.txt`. Он лежит на вашей флешке или доступен по FTP: `/data/vcfg_report.txt`. Если можете, приложите и `/data/bb_probe/probe.log`.
 
 > [!IMPORTANT]
 > Не публикуйте в issue PSN ID, имена аккаунтов и IP-адреса.

@@ -1,6 +1,6 @@
 # Compatibility — v2.36
 
-**Evidence audit: 2 November 2026 (Moscow).** [Release notes](https://github.com/Melnikoff07/vcfg/releases/tag/v2.36).
+**Evidence audit: 2 November 2026 (Moscow).** [Release notes](https://github.com/vcfg-labs/vcfg/releases/tag/v2.36).
 
 Reviewed **4,793 SHA-256-verified original text files** (4,798 saved attachment records), including all 4,760 VPS records in the intake snapshot. VPS cutoff: **14:46 MSK**; Discord collection cutoff: **14:36 MSK**. Also searched 4,828 stored Discord messages. The 196 skipped attachments were media/packages/other non-log files, not omitted text logs.
 

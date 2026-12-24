@@ -2,20 +2,20 @@
 
 ## Current-release reports
 
-1. Install [v2.36](https://github.com/Melnikoff07/vcfg/releases/tag/v2.36). Keep only one VCFG plugin active.
+1. Install [v2.36](https://github.com/vcfg-labs/vcfg/releases/tag/v2.36). Keep only one VCFG plugin active.
 2. In the launcher, **04 PLUGIN → Triangle → DEBUG LOG ON**.
 3. Start the title, reach gameplay if possible and reproduce the issue.
 4. Reopen VCFG, **04 PLUGIN → Circle → save report**.
-5. Attach `vcfg_report.txt` from USB or `/data/vcfg_report.txt` over FTP to a [bug report](https://github.com/Melnikoff07/vcfg/issues/new?template=bug.yml).
+5. Attach `vcfg_report.txt` from USB or `/data/vcfg_report.txt` over FTP to a [bug report](https://github.com/vcfg-labs/vcfg/issues/new?template=bug.yml).
 
 Include VCFG version, CUSA ID and game update, console/firmware/GoldHEN, output resolution/HDR, Quality/Fast/Sharp and settings, reproduction steps, other plugins and whether it also happens with FG disabled. Use CUSA IDs rather than game names. A video helps for visual artifacts. Save a report before wiping settings.
 
 ## Reporting and triage
 
-- Report bugs with the [bug report form](https://github.com/Melnikoff07/vcfg/issues/new?template=bug.yml). The form asks for the facts that triage needs.
-- Report how a game runs (works, issues, crash) with the [game compatibility report form](https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml). Maintainers use these reports to update the [compatibility table](COMPATIBILITY_PLAYERS.md).
-- Suggest features with the [feature request form](https://github.com/Melnikoff07/vcfg/issues/new?template=feature_request.yml).
-- For quick questions and test results, use [Discord](https://discord.gg/ARjeXpZAk).
+- Report bugs with the [bug report form](https://github.com/vcfg-labs/vcfg/issues/new?template=bug.yml). The form asks for the facts that triage needs.
+- Report how a game runs (works, issues, crash) with the [game compatibility report form](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml). Maintainers use these reports to update the [compatibility table](COMPATIBILITY_PLAYERS.md).
+- Suggest features with the [feature request form](https://github.com/vcfg-labs/vcfg/issues/new?template=feature_request.yml).
+- For quick questions and test results, use [Discord](https://discord.gg/bVuF8YxXMT).
 - Maintainers sort issues with labels for console model, status, problem type and FG mode. The proposed set is in [.github/labels.yml](../.github/labels.yml).
 - Before you report, check the [compatibility table](COMPATIBILITY_PLAYERS.md). If your result is different, report it.
 - Security problems: do not open a public issue. See [SECURITY.md](../SECURITY.md).

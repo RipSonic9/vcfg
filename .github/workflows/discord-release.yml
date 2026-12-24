@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   announce:
-    if: github.repository == 'Melnikoff07/vcfg' && !github.event.release.draft
+    if: github.repository == 'vcfg-labs/vcfg' && !github.event.release.draft
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -43,7 +43,7 @@ jobs:
               sys.exit('DISCORD_RELEASE_WEBHOOK is missing or invalid. Configure the repository Actions secret.')
 
           url = str(release.get('html_url', ''))
-          if not url.startswith('https://github.com/Melnikoff07/vcfg/releases/tag/'):
+          if not url.startswith('https://github.com/vcfg-labs/vcfg/releases/tag/'):
               sys.exit('Unexpected release URL; refusing to publish.')
           tag = str(release.get('tag_name') or 'New version')
           kind = 'Pre-release' if release.get('prerelease') else 'Release'
@@ -59,7 +59,7 @@ jobs:
                       if str(asset.get('name', '')).lower().endswith('.pkg')]
           if packages:
               package_url = str(packages[0].get('browser_download_url', ''))
-              if package_url.startswith('https://github.com/Melnikoff07/vcfg/releases/download/'):
+              if package_url.startswith('https://github.com/vcfg-labs/vcfg/releases/download/'):
                   fields.append({'name': 'Installer', 'value': '[Download PKG](' + package_url + ')'})
           payload = {
               'username': 'VCFG Releases',
@@ -70,7 +70,7 @@ jobs:
                   'description': description,
                   'color': 0xF1CE4B,
                   'fields': fields,
-                  'footer': {'text': 'Melnikoff07/vcfg | Release ' + str(release['id'])},
+                  'footer': {'text': 'vcfg-labs/vcfg | Release ' + str(release['id'])},
               }],
           }
           if release.get('published_at'):

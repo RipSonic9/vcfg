@@ -10,7 +10,7 @@
 - [Reports and contributions](CONTRIBUTING.md)
 - [Development priorities](ROADMAP.md)
 - [Linux/macOS Docker build](../tools/docker-build/README.md)
-- [Release notes](https://github.com/Melnikoff07/vcfg/releases/tag/v2.36)
+- [Release notes](https://github.com/vcfg-labs/vcfg/releases/tag/v2.36)
 - [Changelog: all releases](../CHANGELOG.md)
 - [Security policy](../SECURITY.md)
 

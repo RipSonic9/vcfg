@@ -23,11 +23,11 @@
 
 <div align="center">
 
-[![Rilis terbaru](https://img.shields.io/github/v/release/Melnikoff07/vcfg)](https://github.com/Melnikoff07/vcfg/releases/latest)
-[![Lisensi: MIT](https://img.shields.io/github/license/Melnikoff07/vcfg)](../../LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![Unduhan](https://img.shields.io/github/downloads/Melnikoff07/vcfg/total)](https://github.com/Melnikoff07/vcfg/releases)
+[![Rilis terbaru](https://img.shields.io/github/v/release/vcfg-labs/vcfg)](https://github.com/vcfg-labs/vcfg/releases/latest)
+[![Lisensi: MIT](https://img.shields.io/github/license/vcfg-labs/vcfg)](../../LICENSE)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
+[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
+[![Unduhan](https://img.shields.io/github/downloads/vcfg-labs/vcfg/total)](https://github.com/vcfg-labs/vcfg/releases)
 
 </div>
 
@@ -57,7 +57,7 @@
 
 Ini adalah terjemahan. Versi acuannya adalah [README bahasa Inggris](../../README.md). Koreksi sangat diterima.
 
-**Rilis saat ini: [v2.37](https://github.com/Melnikoff07/vcfg/releases/tag/v2.37).** Untuk cara pasang dan pembaruan, baca catatan rilis dari versi yang kamu pasang.
+**Rilis saat ini: [v2.37](https://github.com/vcfg-labs/vcfg/releases/tag/v2.37).** Untuk cara pasang dan pembaruan, baca catatan rilis dari versi yang kamu pasang.
 
 ## Apa fungsi VCFG
 
@@ -76,7 +76,7 @@ VCFG masih eksperimental. Sebagian game berjalan baik, sebagian menampilkan arte
 
 ## Pemasangan
 
-1. Unduh `VCFG_vX.pkg` dari [Releases](https://github.com/Melnikoff07/vcfg/releases). Pasang dengan GoldHEN Package Installer, misalnya dari `/data/pkg`.
+1. Unduh `VCFG_vX.pkg` dari [Releases](https://github.com/vcfg-labs/vcfg/releases). Pasang dengan GoldHEN Package Installer, misalnya dari `/data/pkg`.
 2. Aktifkan **GoldHEN → Settings → Plugins**.
 3. Buka **VCFG** dari layar utama. Saat dibuka, aplikasi akan:
    - menyalin plugin ke `/data/GoldHEN/plugins/`;
@@ -107,7 +107,7 @@ Untuk menghapus VCFG, lihat [Mematikan atau menghapus VCFG](#mematikan-atau-meng
 - **Pemulihan setelah crash karena kehabisan memori.** Saat dijalankan berikutnya, game memakai mode memori yang lebih ringan.
 - **Pembaruan plugin dari aplikasi.** Plugin hanya dipasang setelah kamu menyetujuinya. Versi sebelumnya bisa dikembalikan.
 
-Untuk memperbarui, pasang **VCFG_v2.37.pkg** dari [halaman rilis](https://github.com/Melnikoff07/vcfg/releases/tag/v2.37), buka VCFG dari layar utama, lalu tutup game sepenuhnya dan jalankan lagi.
+Untuk memperbarui, pasang **VCFG_v2.37.pkg** dari [halaman rilis](https://github.com/vcfg-labs/vcfg/releases/tag/v2.37), buka VCFG dari layar utama, lalu tutup game sepenuhnya dan jalankan lagi.
 Biarkan hanya satu plugin VCFG yang aktif.
 
 FG tetap mati untuk **CUSA10237** dan **CUSA19035**. Saat ini keduanya tidak didukung.
@@ -121,25 +121,25 @@ Lihat [tabel kompatibilitas](../COMPATIBILITY_PLAYERS.md) (dalam bahasa Inggris)
 
 Hasilnya bergantung pada CUSA ID, versi update game, model konsol, dan mode output.
 
-Game kamu tidak ada di daftar? Coba dan beri tahu kami di Discord atau lewat [formulir laporan game](https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml).
+Game kamu tidak ada di daftar? Coba dan beri tahu kami di Discord atau lewat [formulir laporan game](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml).
 
 ## Coba versi beta
 
-Versi beta dirilis lebih dulu di [Discord](https://discord.gg/ARjeXpZAk). Gabung untuk mendapatkan build awal dan mengobrol dengan para penguji.
+Versi beta dirilis lebih dulu di [Discord](https://discord.gg/bVuF8YxXMT). Gabung untuk mendapatkan build awal dan mengobrol dengan para penguji.
 
-Bagikan hasilmu lewat [formulir laporan game](https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml):
+Bagikan hasilmu lewat [formulir laporan game](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml):
 nama game atau CUSA ID, konsol, FPS sebelum dan sesudah, serta masalah yang muncul.
 
 ## Bantuan dan komunitas
 
-Ajukan pertanyaan dan bagikan hasil uji di [Discord](https://discord.gg/ARjeXpZAk).
+Ajukan pertanyaan dan bagikan hasil uji di [Discord](https://discord.gg/bVuF8YxXMT).
 
 ## Melaporkan bug
 
 1. Di aplikasi, buka tab **04 PLUGIN** dan tekan segitiga (**DEBUG LOG**) untuk menyalakan log debug.
 2. Jalankan game dan buat masalahnya muncul lagi.
 3. Kembali ke aplikasi dan tekan lingkaran (**REPORT**) untuk menyimpan laporan. Jika aplikasi menampilkan ID laporan (`ID: #...`), catat. Catat juga **VCFG ID** di bagian atas aplikasi.
-4. Buka [formulir laporan bug](https://github.com/Melnikoff07/vcfg/issues/new?template=bug.yml) dan lampirkan `vcfg_report.txt`. File ini ada di flashdisk kamu, atau di `/data/vcfg_report.txt` lewat FTP. Jika bisa, lampirkan juga `/data/bb_probe/probe.log`.
+4. Buka [formulir laporan bug](https://github.com/vcfg-labs/vcfg/issues/new?template=bug.yml) dan lampirkan `vcfg_report.txt`. File ini ada di flashdisk kamu, atau di `/data/vcfg_report.txt` lewat FTP. Jika bisa, lampirkan juga `/data/bb_probe/probe.log`.
 
 > [!IMPORTANT]
 > Jangan memposting PSN ID, nama akun, atau alamat IP di issue.

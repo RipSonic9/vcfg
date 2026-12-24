@@ -8,4 +8,4 @@ These are investigation areas, not promised features or release dates.
 - Grow current-release CUSA coverage from reproducible reports and original traces; retain memory and presentation safety gates.
 - Keep Windows and Docker build instructions aligned with the source and automated regression checks.
 
-For current behavior use the [release notes](https://github.com/Melnikoff07/vcfg/releases/tag/v2.36) and [known issues](COMPATIBILITY.md). Submit evidence through [the reporting workflow](CONTRIBUTING.md).
+For current behavior use the [release notes](https://github.com/vcfg-labs/vcfg/releases/tag/v2.36) and [known issues](COMPATIBILITY.md). Submit evidence through [the reporting workflow](CONTRIBUTING.md).

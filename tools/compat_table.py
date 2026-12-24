@@ -22,8 +22,8 @@ DEFAULT_UPDATE = ROOT / 'docs' / 'compatibility-evidence-update.json'
 DEFAULT_TITLES = ROOT / 'docs' / 'cusa_titles.json'
 DEFAULT_OUT = ROOT / 'docs' / 'COMPATIBILITY_PLAYERS.md'
 
-REPORT_FORM = 'https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml'
-DISCORD = 'https://discord.gg/ARjeXpZAk'
+REPORT_FORM = 'https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml'
+DISCORD = 'https://discord.gg/bVuF8YxXMT'
 FG_MIN_S = 120
 BOOT_S = 30
 GENERIC_OFF = 'FG turned off'

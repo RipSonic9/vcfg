@@ -23,11 +23,11 @@
 
 <div align="center">
 
-[![最新版本](https://img.shields.io/github/v/release/Melnikoff07/vcfg)](https://github.com/Melnikoff07/vcfg/releases/latest)
-[![许可证：MIT](https://img.shields.io/github/license/Melnikoff07/vcfg)](../../LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/ARjeXpZAk)
-[![下载量](https://img.shields.io/github/downloads/Melnikoff07/vcfg/total)](https://github.com/Melnikoff07/vcfg/releases)
+[![最新版本](https://img.shields.io/github/v/release/vcfg-labs/vcfg)](https://github.com/vcfg-labs/vcfg/releases/latest)
+[![许可证：MIT](https://img.shields.io/github/license/vcfg-labs/vcfg)](../../LICENSE)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
+[![Beta](https://img.shields.io/badge/beta-on%20Discord-orange?logo=discord&logoColor=white)](https://discord.gg/bVuF8YxXMT)
+[![下载量](https://img.shields.io/github/downloads/vcfg-labs/vcfg/total)](https://github.com/vcfg-labs/vcfg/releases)
 
 </div>
 
@@ -57,7 +57,7 @@
 
 本文是翻译版本，内容以[英文 README](../../README.md) 为准。欢迎指正翻译错误。
 
-**当前版本：[v2.37](https://github.com/Melnikoff07/vcfg/releases/tag/v2.37)。** 安装和更新方法请看你所安装版本的发布说明。
+**当前版本：[v2.37](https://github.com/vcfg-labs/vcfg/releases/tag/v2.37)。** 安装和更新方法请看你所安装版本的发布说明。
 
 ## VCFG 有什么用
 
@@ -76,7 +76,7 @@ VCFG 仍处于实验阶段。有些游戏运行良好，有些会出现画面瑕
 
 ## 安装
 
-1. 从 [Releases](https://github.com/Melnikoff07/vcfg/releases) 下载 `VCFG_vX.pkg`，用 GoldHEN Package Installer 安装，例如放在 `/data/pkg` 里安装。
+1. 从 [Releases](https://github.com/vcfg-labs/vcfg/releases) 下载 `VCFG_vX.pkg`，用 GoldHEN Package Installer 安装，例如放在 `/data/pkg` 里安装。
 2. 启用 **GoldHEN → Settings → Plugins**。
 3. 从主屏幕启动 **VCFG**。应用启动时会：
    - 把插件复制到 `/data/GoldHEN/plugins/`；
@@ -107,7 +107,7 @@ VCFG 仍处于实验阶段。有些游戏运行良好，有些会出现画面瑕
 - **内存不足崩溃后的恢复。** 下次启动会使用更省内存的模式。
 - **在应用里更新插件。** 只有在你确认后才会安装，并且可以恢复到上一个版本。
 
-更新方法：从[发布页](https://github.com/Melnikoff07/vcfg/releases/tag/v2.37)安装 **VCFG_v2.37.pkg**，从主屏幕启动 VCFG，然后完全关闭并重新启动游戏。
+更新方法：从[发布页](https://github.com/vcfg-labs/vcfg/releases/tag/v2.37)安装 **VCFG_v2.37.pkg**，从主屏幕启动 VCFG，然后完全关闭并重新启动游戏。
 只保留一个启用的 VCFG 插件。
 
 **CUSA10237** 和 **CUSA19035** 的 FG 会保持关闭，目前不支持它们。
@@ -121,25 +121,25 @@ VCFG 仍处于实验阶段。有些游戏运行良好，有些会出现画面瑕
 
 结果取决于 CUSA ID、游戏更新版本、主机型号和输出模式。
 
-列表里没有你的游戏？请测试一下，然后在 Discord 或通过[游戏报告表单](https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml)告诉我们。
+列表里没有你的游戏？请测试一下，然后在 Discord 或通过[游戏报告表单](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml)告诉我们。
 
 ## 试用测试版
 
-测试版会先在 [Discord](https://discord.gg/ARjeXpZAk) 发布。加入后可以获取早期版本，并与测试者交流。
+测试版会先在 [Discord](https://discord.gg/bVuF8YxXMT) 发布。加入后可以获取早期版本，并与测试者交流。
 
-请通过[游戏报告表单](https://github.com/Melnikoff07/vcfg/issues/new?template=game_report.yml)分享你的结果：
+请通过[游戏报告表单](https://github.com/vcfg-labs/vcfg/issues/new?template=game_report.yml)分享你的结果：
 游戏名称或 CUSA ID、主机型号、使用前后的 FPS，以及遇到的问题。
 
 ## 帮助与社区
 
-欢迎在 [Discord](https://discord.gg/ARjeXpZAk) 提问和分享测试结果。
+欢迎在 [Discord](https://discord.gg/bVuF8YxXMT) 提问和分享测试结果。
 
 ## 报告问题
 
 1. 在应用里打开 **04 PLUGIN** 标签页，按三角键（**DEBUG LOG**）开启调试日志。
 2. 启动游戏，让问题再次出现。
 3. 回到应用，按圆圈键（**REPORT**）保存报告。如果应用显示报告编号（`ID: #...`），请记下来。同时请记下应用顶部显示的 **VCFG ID**。
-4. 打开[问题报告表单](https://github.com/Melnikoff07/vcfg/issues/new?template=bug.yml)，附上 `vcfg_report.txt`。它在你的 U 盘里，也可以通过 FTP 从 `/data/vcfg_report.txt` 获取。如果可以，请同时附上 `/data/bb_probe/probe.log`。
+4. 打开[问题报告表单](https://github.com/vcfg-labs/vcfg/issues/new?template=bug.yml)，附上 `vcfg_report.txt`。它在你的 U 盘里，也可以通过 FTP 从 `/data/vcfg_report.txt` 获取。如果可以，请同时附上 `/data/bb_probe/probe.log`。
 
 > [!IMPORTANT]
 > 不要在 issue 里公开 PSN ID、账号名或 IP 地址。
