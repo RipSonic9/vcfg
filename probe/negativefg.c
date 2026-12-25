@@ -8,7 +8,10 @@
 #include <unistd.h>
 #include "plugin_common.h"
 #include "kernel.h"   /* gerado de blend.s */
-#include "shift.h"    /* gerado de shift.s */
+#include "down.h"     /* gerado de down.s */
+#include "warp.h"     /* gerado de warp.s */
+#include <emmintrin.h>
+#include <stdlib.h>
 
 attr_public const char *g_pluginName = "NegativeFG";
 attr_public const char *g_pluginDesc = "teste de quadro extra";
@@ -276,7 +279,8 @@ static void make_blend(void)
     memset(m, 0, 64u * 1024u);
     u8 *base = (u8 *)(((uintptr_t)m + 0xFFu) & ~(uintptr_t)0xFFu);
     memcpy(base, kernel_bin, kernel_bin_len);
-    memcpy(base + 0x1000, shift_bin, shift_bin_len);
+    memcpy(base + 0x1000, down_bin, down_bin_len);
+    memcpy(base + 0x1800, warp_bin, warp_bin_len);
     g_fence_a = (volatile u32 *)(base + 0x2000);
     g_fence_b = (volatile u32 *)(base + 0x2040);
     g_gfx = base + 0x3000;
@@ -294,7 +298,7 @@ static volatile u32 g_mix_shows, g_real_shows, g_shown_ok, g_shown_late;
 s32 sceVideoOutGetFlipStatus(s32 handle, void *status);
 static volatile OrbisPthread g_worker_id;
 static struct { u32 index, prev, mode; s64 arg; u32 *tail; int after; } g_j;
-static volatile int g_after;   /* modo B: o nosso aparece DEPOIS do real, sem segurar o jogo */
+static volatile int g_after = 1;   /* modo B: o nosso aparece DEPOIS do real, sem segurar o jogo */
 
 /* espera a CPU ver o numero; devolve 0 se passar do limite */
 static int wait_cpu(volatile u32 *at, u32 value, u32 limit_us, u64 *acc)
@@ -338,25 +342,126 @@ static void image_desc(u32 *t, const u8 *mem)
     t[5] = t[6] = t[7] = 0;
 }
 
-static u32 *shift_dispatch(u32 *p, const u8 *from, u8 *to)
+/* ---- movimento: miniatura (GPU) -> busca (CPU) -> desenho deslocado (GPU) ---- */
+#define LW 480
+#define LH 272
+#define BW 120
+#define BH 68
+static u8 *g_mov;                  /* 1 MB: luma0, luma1, vetores, tabela */
+static u32 g_mv_count, g_moving, g_search_n;
+static u64 g_search_us;
+
+static u32 *run_cs(u32 *p, u32 code_at, u32 rsrc1, u32 rsrc2, const u32 *user, u32 nuser, u32 gx, u32 gy)
 {
-    u64 code = (u64)(uintptr_t)(g_code + 0x1000);
+    u64 code = (u64)(uintptr_t)(g_code + code_at);
     u32 zero3[3] = { 0, 0, 0 }, threads[3] = { 8, 8, 1 }, limits[3] = { 0, 0xFFFFFFFFu, 0xFFFFFFFFu };
     u32 pgm[2] = { (u32)(code >> 8), (u32)(code >> 40) };
-    u32 rsrc[2] = { 0x002C0082u, 0x000009A0u };
-    u32 user[16];
-    image_desc(user, from);
-    image_desc(user + 8, to);
+    u32 rsrc[2] = { rsrc1, rsrc2 };
     p = flush_caches(p);
     p = set_sh(p, 0x2E04u, zero3, 3);
     p = set_sh(p, 0x2E07u, threads, 3);
     p = set_sh(p, 0x2E0Cu, pgm, 2);
     p = set_sh(p, 0x2E12u, rsrc, 2);
     p = set_sh(p, 0x2E15u, limits, 3);
-    p = set_sh(p, 0x2E40u, user, 16);
-    *p++ = 0xC0031502u; *p++ = 240u; *p++ = 135u; *p++ = 1; *p++ = 1;
+    p = set_sh(p, 0x2E40u, user, nuser);
+    *p++ = 0xC0031502u; *p++ = gx; *p++ = gy; *p++ = 1; *p++ = 1;
     *p++ = 0xC0004602u; *p++ = 0x00000407u;
     return flush_caches(p);
+}
+
+static void buffer_desc(u32 *v, const void *mem, u32 bytes)
+{
+    u64 a = (u64)(uintptr_t)mem;
+    v[0] = (u32)a; v[1] = (u32)(a >> 32) & 0xFFFFu; v[2] = bytes; v[3] = 0x00024FACu;
+}
+
+static u32 *mark_done(u32 *p, u32 value)
+{
+    u64 fb = (u64)(uintptr_t)g_fence_b;
+    *p++ = 0xC0033700u; *p++ = 0x00100500u; *p++ = (u32)fb; *p++ = (u32)(fb >> 32); *p++ = value;
+    return p;
+}
+
+static __m128i block4(const u8 *img, int x, int y)
+{
+    u32 r[4];
+    for (int i = 0; i < 4; i++) memcpy(&r[i], img + (y + i) * LW + x, 4);
+    return _mm_set_epi32((int)r[3], (int)r[2], (int)r[1], (int)r[0]);
+}
+
+static void try_vec(const u8 *prev, __m128i cur, int x, int y, int dx, int dy, int *best, int *bx, int *by)
+{
+    int px = x + dx, py = y + dy;
+    if (px < 0 || py < 0 || px > LW - 4 || py > 268 - 0) return;
+    __m128i d = _mm_sad_epu8(cur, block4(prev, px, py));
+    int cost = _mm_cvtsi128_si32(d) + _mm_cvtsi128_si32(_mm_srli_si128(d, 8)) + (abs(dx) + abs(dy)) * 4;
+    if (cost < *best) { *best = cost; *bx = dx; *by = dy; }
+}
+
+/* para cada bloco: onde ele estava no quadro anterior; guarda o deslocamento de meio passo em pixels */
+static void search(const u8 *cur, const u8 *prev, u32 *vec)
+{
+    u64 t0 = sceKernelGetProcessTime();
+    for (int by = 0; by < BH; by++)
+        for (int bx = 0; bx < BW; bx++) {
+            int x = bx * 4, y = by * 4, best = 1 << 30, dx = 0, dy = 0;
+            if (y > 266) { vec[by * BW + bx] = 0; continue; }
+            __m128i c = block4(cur, x, y);
+            try_vec(prev, c, x, y, 0, 0, &best, &dx, &dy);
+            if (best > 48) {                                  /* parado nao precisa procurar */
+                for (int j = -8; j <= 8; j += 2)
+                    for (int i = -8; i <= 8; i += 2) try_vec(prev, c, x, y, i, j, &best, &dx, &dy);
+                int cx = dx, cy = dy;
+                for (int j = -1; j <= 1; j++)
+                    for (int i = -1; i <= 1; i++) try_vec(prev, c, x, y, cx + i, cy + j, &best, &dx, &dy);
+            }
+            if (dx || dy) g_moving++;
+            vec[by * BW + bx] = ((u32)(dy * 2) << 16) | ((u32)(dx * 2) & 0xFFFFu);
+        }
+    g_search_us += sceKernelGetProcessTime() - t0;
+    g_search_n++;
+}
+
+/* devolve 1 se o quadro novo ficou pronto em g_extra_mem */
+static int make_motion_frame(u32 seq, u32 index)
+{
+    if (!g_mov) {
+        void *m = 0;
+        s32 r = g_map_system(&m, 1024u * 1024u, 0x33, 0, "nfg_mov");
+        out("movimento: memoria 0x%08x %p\n", r, m);
+        if (r != 0) return 0;
+        memset(m, 0, 1024u * 1024u);
+        g_mov = (u8 *)m;
+    }
+    u8 *cur = g_mov + (g_mv_count & 1u) * 0x40000u, *prev = g_mov + ((g_mv_count + 1u) & 1u) * 0x40000u;
+    u32 *vec = (u32 *)(g_mov + 0x80000u), *table = (u32 *)(g_mov + 0x90000u);
+    u32 d[256], *p = d, user[16];
+    image_desc(user, g_bufs[index]);
+    buffer_desc(user + 8, cur, LW * LH);
+    p = run_cs(p, 0x1000u, 0x002C0084u, 0x00000998u, user, 12, LW / 8, LH / 8);
+    p = mark_done(p, seq | 0x80000000u);
+    ring_push(d, (u32)(p - d));
+    if (!wait_cpu(g_fence_b, seq | 0x80000000u, 20000u, &g_blend_us)) return -1;
+    if (g_mv_count) search(cur, prev, vec);
+    else memset(vec, 0, BW * BH * 4);
+    g_mv_count++;
+    __sync_synchronize();
+    image_desc(table, g_bufs[index]);
+    image_desc(table + 8, g_extra_mem);
+    buffer_desc(table + 16, vec, BW * BH * 4);
+    u64 ta = (u64)(uintptr_t)table;
+    user[0] = (u32)ta; user[1] = (u32)(ta >> 32);
+    p = d;
+    p = run_cs(p, 0x1800u, 0x002C00C3u, 0x00000984u, user, 2, 1920 / 8, 1080 / 8);
+    p = mark_done(p, seq);
+    ring_push(d, (u32)(p - d));
+    if (!wait_cpu(g_fence_b, seq, 20000u, &g_blend_us)) return -1;
+    if (g_mv_count % 300u == 0 && g_search_n) {
+        out("movimento: busca %.2f ms, blocos andando %u%%\n", g_search_us / 1000.0 / g_search_n,
+            g_moving * 100u / (g_search_n * BW * BH));
+        g_search_us = 0; g_search_n = 0; g_moving = 0;
+    }
+    return 1;
 }
 
 static u64 vblank_now(void)
@@ -397,15 +502,8 @@ static void *worker(void *unused)
                     seen = sceVideoOutGetFlipStatus(g_handle, st) == 0 && ((s32 *)st)[14] == (s32)g_j.index;
                     if (!seen) sceKernelUsleep(200);
                 }
-                u32 d[256], *p = d;
-                u64 src = (u64)(uintptr_t)g_bufs[g_j.index], dst = (u64)(uintptr_t)g_extra_mem;
-                (void)src;
-                p = shift_dispatch(p, g_bufs[g_j.index], g_extra_mem);
-                *p++ = 0xC0055000u; *p++ = 0xC0000000u; *p++ = 0xFFF003FFu; *p++ = 0; *p++ = (u32)dst; *p++ = (u32)(dst >> 32); *p++ = 0x10000u;
-                u64 fb = (u64)(uintptr_t)g_fence_b;
-                *p++ = 0xC0033700u; *p++ = 0x00100500u; *p++ = (u32)fb; *p++ = (u32)(fb >> 32); *p++ = seq;
-                ring_push(d, (u32)(p - d));
-                if (wait_cpu(g_fence_b, seq, 20000u, &g_blend_us)) {
+                int made = make_motion_frame(seq, g_j.index);
+                if (made == 1) {
                     u64 v1 = probe ? vblank_now() : 0;
                     s32 c1 = probe ? on_screen() : 0;
                     s32 f = sceVideoOutSubmitFlip(g_handle, g_extra_index, g_j.mode ? (s32)g_j.mode : 1, g_j.arg);
@@ -422,7 +520,7 @@ static void *worker(void *unused)
                         out("amostra real=%u: gpu pronta v0, copia enviada +%d (tela %d), depois +%d:%d +%d:%d +%d:%d r=0x%x\n",
                             g_j.index, (int)(v1 - v0), c1, (int)(v[0] - v0), c[0], (int)(v[1] - v0), c[1], (int)(v[2] - v0), c[2], f);
                     }
-                } else { out("a copia nao voltou\n"); g_stop = 1; }
+                } else if (made < 0) { out("o movimento nao voltou\n"); g_stop = 1; }
             } else out("quadro %u demorou demais\n", seq);
             g_done_job = seq;
             continue;
@@ -595,18 +693,6 @@ static s32 __attribute__((force_align_arg_pointer)) sceGnmSubmitDone_hook(void)
 /* segurar L3 + R3 por 1 s liga/desliga */
 static void buttons(u32 b)
 {
-    static u64 msince;
-    static int mfired;
-    if ((b & 0x406u) == 0x404u) {                          /* L1 + R3 por 1 s */
-        u64 t = sceKernelGetProcessTime();
-        if (!msince) msince = t;
-        if (!mfired && t - msince > 1000000ull) {
-            mfired = 1;
-            g_after = !g_after;
-            g_mark_until = t + 8000000ull;
-            out("modo %s\n", g_after ? "B (depois, teste 30 fps)" : "A (no meio, mistura)");
-        }
-    } else { msince = 0; mfired = 0; }
     static u64 since;
     static int fired;
     if ((b & 0x6u) != 0x6u) { since = 0; fired = 0; return; }
@@ -674,7 +760,7 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
 {
     (void)argc; (void)argv;
     g_t0 = sceKernelGetProcessTime();
-    out("--- NegativeFG v25 (modo B desloca a imagem) ---\n");
+    out("--- NegativeFG v27 (so movimento) ---\n");
     if (sceKernelDlsym(0x2001, "sceKernelMapNamedSystemFlexibleMemory", (void **)&g_map_system) != 0) g_map_system = 0;
     HOOK32(sceKernelAllocateDirectMemory);
     HOOK32(sceKernelMapDirectMemory);
