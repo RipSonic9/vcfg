@@ -1,27 +1,36 @@
+
 name: negativefg
 on: workflow_dispatch
+
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+
       - run: bash tools/docker-build/fetch-deps.sh
+
       - run: docker build --platform linux/amd64 --target base -t vcfg-build:oo054-llvm18 -f tools/docker-build/build.Dockerfile tools/docker-build/dl
+
       - name: montar o shader
         run: |
           sudo apt-get update && sudo apt-get install -y llvm-18 clang-18
+
           clang-18 -x assembler --target=amdgcn-- -mcpu=bonaire -c probe/blend.s -o kernel.o
           llvm-objcopy-18 -O binary -j .text kernel.o kernel.bin
           test -s kernel.bin
           xxd -i kernel.bin > probe/kernel.h
+
           clang-18 -x assembler --target=amdgcn-- -mcpu=bonaire -c probe/shift.s -o down.o
           llvm-objcopy-18 -O binary -j .text down.o down.bin
           test -s down.bin
           xxd -i down.bin > probe/down.h
+
           clang-18 -x assembler --target=amdgcn-- -mcpu=bonaire -c probe/warp.s -o warp.o
           llvm-objcopy-18 -O binary -j .text warp.o warp.bin
           test -s warp.bin
           xxd -i warp.bin > probe/warp.h
+
       - name: compilar
         run: |
           docker run --rm -v "$PWD:/src" -w /src vcfg-build:oo054-llvm18 bash -ec '
@@ -32,6 +41,7 @@ jobs:
             ld.lld -m elf_x86_64 -pie -e _init --script $TC/link.x --eh-frame-hdr -L$TC/lib -L$SDK $SDK/build/crtprx.o out/negativefg.o \
               -lSceLibcInternal -lSceGnmDriver -lSceVideoOut -lScePad -lGoldHEN_Hook -lkernel -o out/negativefg.elf
             cd out && $TC/bin/linux/create-fself -in=negativefg.elf -out=negativefg.oelf -lib=negativefg.prx --paid 0x3800000000000011'
+
       - uses: actions/upload-artifact@v4
         with:
           name: negativefg
