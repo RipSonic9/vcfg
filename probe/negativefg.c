@@ -409,11 +409,20 @@ static void search(const u8 *cur, const u8 *prev, u32 *vec)
             __m128i c = block4(cur, x, y);
             try_vec(prev, c, x, y, 0, 0, &best, &dx, &dy);
             if (best > 48) {                                  /* parado nao precisa procurar */
-                for (int j = -8; j <= 8; j += 2)
-                    for (int i = -8; i <= 8; i += 2) try_vec(prev, c, x, y, i, j, &best, &dx, &dy);
+                /* busca grossa em passos de 4: 25 candidatos em vez de 81 */
+                for (int j = -8; j <= 8; j += 4)
+                    for (int i = -8; i <= 8; i += 4)
+                        try_vec(prev, c, x, y, i, j, &best, &dx, &dy);
+                /* refinamento em passos de 2 ao redor do melhor candidato */
                 int cx = dx, cy = dy;
+                for (int j = -2; j <= 2; j += 2)
+                    for (int i = -2; i <= 2; i += 2)
+                        try_vec(prev, c, x, y, cx + i, cy + j, &best, &dx, &dy);
+                /* ajuste sub-bloco final */
+                cx = dx; cy = dy;
                 for (int j = -1; j <= 1; j++)
-                    for (int i = -1; i <= 1; i++) try_vec(prev, c, x, y, cx + i, cy + j, &best, &dx, &dy);
+                    for (int i = -1; i <= 1; i++)
+                        try_vec(prev, c, x, y, cx + i, cy + j, &best, &dx, &dy);
             }
             if (dx || dy) g_moving++;
             vec[by * BW + bx] = ((u32)(dy * 2) << 16) | ((u32)(dx * 2) & 0xFFFFu);
@@ -423,8 +432,10 @@ static void search(const u8 *cur, const u8 *prev, u32 *vec)
 }
 
 /* devolve 1 se o quadro novo ficou pronto em g_extra_mem */
-static int make_motion_frame(u32 seq, u32 index)
+static int make_motion_frame(u32 seq, u32 prev_index, u32 index)
 {
+    if (prev_index >= 16u || index >= 16u || !g_bufs[prev_index] || !g_bufs[index] || !g_extra_mem)
+        return 0;
     if (!g_mov) {
         void *m = 0;
         s32 r = g_map_system(&m, 1024u * 1024u, 0x33, 0, "nfg_mov");
@@ -446,9 +457,10 @@ static int make_motion_frame(u32 seq, u32 index)
     else memset(vec, 0, BW * BH * 4);
     g_mv_count++;
     __sync_synchronize();
-    image_desc(table, g_bufs[index]);
-    image_desc(table + 8, g_extra_mem);
-    buffer_desc(table + 16, vec, BW * BH * 4);
+    image_desc(table, g_bufs[prev_index]);
+    image_desc(table + 8, g_bufs[index]);
+    image_desc(table + 16, g_extra_mem);
+    buffer_desc(table + 24, vec, BW * BH * 4);
     u64 ta = (u64)(uintptr_t)table;
     user[0] = (u32)ta; user[1] = (u32)(ta >> 32);
     p = d;
@@ -502,7 +514,7 @@ static void *worker(void *unused)
                     seen = sceVideoOutGetFlipStatus(g_handle, st) == 0 && ((s32 *)st)[14] == (s32)g_j.index;
                     if (!seen) sceKernelUsleep(200);
                 }
-                int made = make_motion_frame(seq, g_j.index);
+                int made = make_motion_frame(seq, g_j.prev, g_j.index);
                 if (made == 1) {
                     u64 v1 = probe ? vblank_now() : 0;
                     s32 c1 = probe ? on_screen() : 0;
@@ -618,7 +630,7 @@ static int pace(u32 index, u32 mode, s64 arg, u32 count, void *dcb[], u32 *dcbSz
         void *ad[1] = { a };
         u32 as[1] = { (u32)((u8 *)z - (u8 *)a) };
         if (sceGnmSubmitCommandBuffers(1, ad, as, 0, 0) != 0) return 0;
-        g_j.index = index; g_j.mode = mode; g_j.arg = arg; g_j.after = 1;
+        g_j.index = index; g_j.prev = prev; g_j.mode = mode; g_j.arg = arg; g_j.after = 1;
         __sync_synchronize();
         g_job = seq;
         return 0;
