@@ -14,7 +14,7 @@ jobs:
           llvm-objcopy-18 -O binary -j .text kernel.o kernel.bin
           test -s kernel.bin
           xxd -i kernel.bin > probe/kernel.h
-          clang-18 -x assembler --target=amdgcn-- -mcpu=bonaire -c probe/down.s -o down.o
+          clang-18 -x assembler --target=amdgcn-- -mcpu=bonaire -c probe/shift.s -o down.o
           llvm-objcopy-18 -O binary -j .text down.o down.bin
           test -s down.bin
           xxd -i down.bin > probe/down.h
