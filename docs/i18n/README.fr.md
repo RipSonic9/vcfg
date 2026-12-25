@@ -31,15 +31,13 @@
 
 </div>
 
-<!-- Sponsor buttons: uncomment when GitHub Sponsors and Buy Me a Coffee are set up; replace <handle>.
 <p align="center">
-  <a href="https://github.com/sponsors/Melnikoff07"><img src="https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
-  <a href="https://buymeacoffee.com/<handle>"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
+  <a href="https://boosty.to/melnikow/donate"><img src="../img/support-vcfg.svg" alt="Support VCFG" width="300"></a>
 </p>
--->
 
 > [!WARNING]
 > VCFG est gratuit. Il n'existe ni site officiel ni version payante. Ne payez personne pour l'obtenir.
+> Les dons sont volontaires. Le seul lien officiel est [boosty.to/melnikow/donate](https://boosty.to/melnikow/donate).
 > VCFG est expérimental. Utilisez-le à vos risques et périls. Il est recommandé de jouer hors ligne et en solo.
 
 <!-- FG off / FG on grid: uncomment when docs/img/compare-1..4.jpg are added (see docs/img/README.md).

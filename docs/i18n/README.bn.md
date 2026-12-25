@@ -31,15 +31,13 @@
 
 </div>
 
-<!-- Sponsor buttons: uncomment when GitHub Sponsors and Buy Me a Coffee are set up; replace <handle>.
 <p align="center">
-  <a href="https://github.com/sponsors/Melnikoff07"><img src="https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
-  <a href="https://buymeacoffee.com/<handle>"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
+  <a href="https://boosty.to/melnikow/donate"><img src="../img/support-vcfg.svg" alt="Support VCFG" width="300"></a>
 </p>
--->
 
 > [!WARNING]
 > VCFG বিনামূল্যের। এর কোনো অফিসিয়াল ওয়েবসাইট বা পেইড ভার্সন নেই। এর জন্য কাউকে টাকা দেবেন না।
+> অনুদান সম্পূর্ণ স্বেচ্ছামূলক। একমাত্র অফিসিয়াল লিংক: [boosty.to/melnikow/donate](https://boosty.to/melnikow/donate)
 > VCFG এখনো পরীক্ষামূলক। নিজের ঝুঁকিতে ব্যবহার করুন। অফলাইনে ও সিঙ্গেল-প্লেয়ারে খেলার পরামর্শ দেওয়া হয়।
 
 <!-- FG off / FG on grid: uncomment when docs/img/compare-1..4.jpg are added (see docs/img/README.md).
