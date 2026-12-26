@@ -31,15 +31,13 @@
 
 </div>
 
-<!-- Sponsor buttons: uncomment when GitHub Sponsors and Buy Me a Coffee are set up; replace <handle>.
 <p align="center">
-  <a href="https://github.com/sponsors/Melnikoff07"><img src="https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
-  <a href="https://buymeacoffee.com/<handle>"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
+  <a href="https://boosty.to/melnikow/donate"><img src="../img/support-vcfg.svg" alt="Support VCFG" width="300"></a>
 </p>
--->
 
 > [!WARNING]
 > إضافة VCFG مجانية. لا يوجد موقع رسمي ولا نسخة مدفوعة. لا تدفع لأي شخص مقابلها.
+> التبرعات اختيارية. الرابط الرسمي الوحيد هو [boosty.to/melnikow/donate](https://boosty.to/melnikow/donate).
 > إضافة VCFG تجريبية. استخدمها على مسؤوليتك. ننصح باللعب دون اتصال وفي الطور الفردي.
 
 <div dir="rtl">

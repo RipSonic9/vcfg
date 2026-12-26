@@ -31,15 +31,13 @@
 
 </div>
 
-<!-- Sponsor buttons: uncomment when GitHub Sponsors and Buy Me a Coffee are set up; replace <handle>.
 <p align="center">
-  <a href="https://github.com/sponsors/Melnikoff07"><img src="https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
-  <a href="https://buymeacoffee.com/<handle>"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
+  <a href="https://boosty.to/melnikow/donate"><img src="../img/support-vcfg.svg" alt="Support VCFG" width="300"></a>
 </p>
--->
 
 > [!WARNING]
 > VCFG gratis. Tidak ada situs web resmi dan tidak ada versi berbayar. Jangan bayar siapa pun untuk mendapatkannya.
+> Donasi bersifat sukarela. Satu-satunya tautan resmi adalah [boosty.to/melnikow/donate](https://boosty.to/melnikow/donate).
 > VCFG masih eksperimental. Risiko ditanggung sendiri. Disarankan untuk main offline dan mode satu pemain.
 
 <!-- FG off / FG on grid: uncomment when docs/img/compare-1..4.jpg are added (see docs/img/README.md).

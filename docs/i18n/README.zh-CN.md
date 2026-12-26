@@ -31,15 +31,13 @@
 
 </div>
 
-<!-- Sponsor buttons: uncomment when GitHub Sponsors and Buy Me a Coffee are set up; replace <handle>.
 <p align="center">
-  <a href="https://github.com/sponsors/Melnikoff07"><img src="https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
-  <a href="https://buymeacoffee.com/<handle>"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
+  <a href="https://boosty.to/melnikow/donate"><img src="../img/support-vcfg.svg" alt="Support VCFG" width="300"></a>
 </p>
--->
 
 > [!WARNING]
 > VCFG 是免费的。没有官方网站，也没有付费版本。请不要为它向任何人付钱。
+> 捐助完全自愿，唯一的官方链接是 [boosty.to/melnikow/donate](https://boosty.to/melnikow/donate)。
 > VCFG 仍处于实验阶段，使用风险自负。建议在离线、单人模式下使用。
 
 <!-- FG off / FG on grid: uncomment when docs/img/compare-1..4.jpg are added (see docs/img/README.md).
