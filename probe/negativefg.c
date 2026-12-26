@@ -350,6 +350,23 @@ static void image_desc(u32 *t, const u8 *mem)
 static u8 *g_mov;                  /* 1 MB: luma0, luma1, vetores, tabela */
 static u32 g_mv_count, g_moving, g_search_n;
 static u64 g_search_us;
+static int g_strength = 100;            /* opcoes do app: /data/negativefg.cfg */
+static u64 g_mark_len = 8000000ull;
+static void read_cfg(void)
+{
+    char b[128] = { 0 };
+    int fd = open("/data/negativefg.cfg", O_RDONLY);
+    if (fd < 0) return;
+    if (read(fd, b, sizeof(b) - 1) > 0) {
+        const char *p = strstr(b, "forca=");
+        if (p) g_strength = atoi(p + 6);
+        p = strstr(b, "marca=");
+        if (p) g_mark_len = (u64)atoi(p + 6) * 1000000ull;
+    }
+    close(fd);
+    if (g_strength < 0 || g_strength > 100) g_strength = 100;
+    out("opcoes: forca %d%%, marca %llu s\n", g_strength, (unsigned long long)(g_mark_len / 1000000ull));
+}
 
 static u32 *run_cs(u32 *p, u32 code_at, u32 rsrc1, u32 rsrc2, const u32 *user, u32 nuser, u32 gx, u32 gy)
 {
@@ -408,34 +425,52 @@ static void search(const u8 *cur, const u8 *prev, u32 *vec)
             if (y > 266) { vec[by * BW + bx] = 0; continue; }
             __m128i c = block4(cur, x, y);
             try_vec(prev, c, x, y, 0, 0, &best, &dx, &dy);
+            int still = best;
+            /* bloco liso: qualquer posicao "encaixa", entao nao mexe */
+            __m128i flat = _mm_sad_epu8(c, _mm_set1_epi8((char)(_mm_cvtsi128_si32(c) & 0xFF)));
+            if (_mm_cvtsi128_si32(flat) + _mm_cvtsi128_si32(_mm_srli_si128(flat, 8)) < 40) { vec[by * BW + bx] = 0; continue; }
             if (best > 48) {                                  /* parado nao precisa procurar */
-                /* busca grossa em passos de 4: 25 candidatos em vez de 81 */
-                for (int j = -8; j <= 8; j += 4)
-                    for (int i = -8; i <= 8; i += 4)
-                        try_vec(prev, c, x, y, i, j, &best, &dx, &dy);
-                /* refinamento em passos de 2 ao redor do melhor candidato */
+                for (int j = -8; j <= 8; j += 2)
+                    for (int i = -8; i <= 8; i += 2) try_vec(prev, c, x, y, i, j, &best, &dx, &dy);
                 int cx = dx, cy = dy;
-                for (int j = -2; j <= 2; j += 2)
-                    for (int i = -2; i <= 2; i += 2)
-                        try_vec(prev, c, x, y, cx + i, cy + j, &best, &dx, &dy);
-                /* ajuste sub-bloco final */
-                cx = dx; cy = dy;
                 for (int j = -1; j <= 1; j++)
-                    for (int i = -1; i <= 1; i++)
-                        try_vec(prev, c, x, y, cx + i, cy + j, &best, &dx, &dy);
+                    for (int i = -1; i <= 1; i++) try_vec(prev, c, x, y, cx + i, cy + j, &best, &dx, &dy);
             }
+            if (best * 10 > still * 6 || best > 320) { dx = 0; dy = 0; }   /* ganho pequeno ou encaixe ruim */
             if (dx || dy) g_moving++;
-            vec[by * BW + bx] = ((u32)(dy * 2) << 16) | ((u32)(dx * 2) & 0xFFFFu);
+            vec[by * BW + bx] = ((u32)(dy * 2 * g_strength / 100) << 16) | ((u32)(dx * 2 * g_strength / 100) & 0xFFFFu);
         }
     g_search_us += sceKernelGetProcessTime() - t0;
     g_search_n++;
 }
 
-/* devolve 1 se o quadro novo ficou pronto em g_extra_mem */
-static int make_motion_frame(u32 seq, u32 prev_index, u32 index)
+static int median9(int *v)
 {
-    if (prev_index >= 16u || index >= 16u || !g_bufs[prev_index] || !g_bufs[index] || !g_extra_mem)
-        return 0;
+    for (int i = 1; i < 9; i++)
+        for (int j = i; j > 0 && v[j] < v[j - 1]; j--) { int t = v[j]; v[j] = v[j - 1]; v[j - 1] = t; }
+    return v[4];
+}
+
+static void smooth(const u32 *in, u32 *outv)
+{
+    for (int y = 0; y < BH; y++)
+        for (int x = 0; x < BW; x++) {
+            int vx[9], vy[9], n = 0;
+            for (int j = -1; j <= 1; j++)
+                for (int i = -1; i <= 1; i++) {
+                    int px = x + i < 0 ? 0 : x + i >= BW ? BW - 1 : x + i, py = y + j < 0 ? 0 : y + j >= BH ? BH - 1 : y + j;
+                    u32 v = in[py * BW + px];
+                    vx[n] = (short)(v & 0xFFFFu);
+                    vy[n] = (short)(v >> 16);
+                    n++;
+                }
+            outv[y * BW + x] = ((u32)median9(vy) << 16) | ((u32)median9(vx) & 0xFFFFu);
+        }
+}
+
+/* devolve 1 se o quadro novo ficou pronto em g_extra_mem */
+static int make_motion_frame(u32 seq, u32 index)
+{
     if (!g_mov) {
         void *m = 0;
         s32 r = g_map_system(&m, 1024u * 1024u, 0x33, 0, "nfg_mov");
@@ -453,18 +488,22 @@ static int make_motion_frame(u32 seq, u32 prev_index, u32 index)
     p = mark_done(p, seq | 0x80000000u);
     ring_push(d, (u32)(p - d));
     if (!wait_cpu(g_fence_b, seq | 0x80000000u, 20000u, &g_blend_us)) return -1;
-    if (g_mv_count) search(cur, prev, vec);
+    static u32 raw[BW * BH];
+    if (g_mv_count) { search(cur, prev, raw); smooth(raw, vec); }
     else memset(vec, 0, BW * BH * 4);
     g_mv_count++;
     __sync_synchronize();
-    image_desc(table, g_bufs[prev_index]);
-    image_desc(table + 8, g_bufs[index]);
-    image_desc(table + 16, g_extra_mem);
-    buffer_desc(table + 24, vec, BW * BH * 4);
+    image_desc(table, g_bufs[index]);
+    image_desc(table + 8, g_extra_mem);
+    buffer_desc(table + 16, vec, BW * BH * 4);
     u64 ta = (u64)(uintptr_t)table;
     user[0] = (u32)ta; user[1] = (u32)(ta >> 32);
     p = d;
     p = run_cs(p, 0x1800u, 0x002C00C3u, 0x00000984u, user, 2, 1920 / 8, 1080 / 8);
+    if (sceKernelGetProcessTime() < g_mark_until) {          /* marca rosa de teste */
+        u64 mk = (u64)(uintptr_t)g_extra_mem;
+        *p++ = 0xC0055000u; *p++ = 0xC0000000u; *p++ = 0xFFF003FFu; *p++ = 0; *p++ = (u32)mk; *p++ = (u32)(mk >> 32); *p++ = 0x10000u;
+    }
     p = mark_done(p, seq);
     ring_push(d, (u32)(p - d));
     if (!wait_cpu(g_fence_b, seq, 20000u, &g_blend_us)) return -1;
@@ -514,7 +553,7 @@ static void *worker(void *unused)
                     seen = sceVideoOutGetFlipStatus(g_handle, st) == 0 && ((s32 *)st)[14] == (s32)g_j.index;
                     if (!seen) sceKernelUsleep(200);
                 }
-                int made = make_motion_frame(seq, g_j.prev, g_j.index);
+                int made = make_motion_frame(seq, g_j.index);
                 if (made == 1) {
                     u64 v1 = probe ? vblank_now() : 0;
                     s32 c1 = probe ? on_screen() : 0;
@@ -599,14 +638,12 @@ static int pace(u32 index, u32 mode, s64 arg, u32 count, void *dcb[], u32 *dcbSz
         g_tried = 1; make_frame(); make_queue(); make_blend();
         OrbisPthread th;
         out("thread: 0x%08x\n", scePthreadCreate(&th, 0, worker, 0, "nfg_flip"));
-        OrbisPthread mon;
-        out("monitor: 0x%08x\n", scePthreadCreate(&mon, 0, monitor, 0, "nfg_tela"));
     }
     if (g_extra_index < 0 || !g_code || !g_copy_len || t < 40000000ull || g_stop || !g_enabled) return 0;
-    if (!g_phase_start) { g_phase_start = now; g_mark_until = now + 8000000ull; out("LIGADO (L3+R3 por 1 s liga/desliga)\n"); }
+    if (!g_phase_start) { g_phase_start = now; read_cfg(); g_mark_until = now + g_mark_len; out("LIGADO (L3+R3 por 1 s liga/desliga)\n"); }
     g_flips++;
     if (now - g_phase_start >= 30000000ull) {
-        out("30 s modo %s: jogo %.1f fps, misturas %u, nosso apareceu %u (media %.1f ms)\n",
+        out("30 s modo %s: jogo %.1f fps, quadros gerados %u (%u %.1f)\n",
             g_after ? "B" : "A", g_flips / ((double)(now - g_phase_start) / 1000000.0), g_copies, g_mix_shows,
             g_mix_shows ? g_mix_us / 1000.0 / g_mix_shows : 0.0);
         g_flips = g_copies = g_mix_shows = g_real_shows = 0; g_mix_us = g_real_us = 0; g_phase_start = now;
@@ -630,7 +667,7 @@ static int pace(u32 index, u32 mode, s64 arg, u32 count, void *dcb[], u32 *dcbSz
         void *ad[1] = { a };
         u32 as[1] = { (u32)((u8 *)z - (u8 *)a) };
         if (sceGnmSubmitCommandBuffers(1, ad, as, 0, 0) != 0) return 0;
-        g_j.index = index; g_j.prev = prev; g_j.mode = mode; g_j.arg = arg; g_j.after = 1;
+        g_j.index = index; g_j.mode = mode; g_j.arg = arg; g_j.after = 1;
         __sync_synchronize();
         g_job = seq;
         return 0;
@@ -713,7 +750,7 @@ static void buttons(u32 b)
     if (!fired && now - since > 1000000ull) {
         fired = 1;
         g_enabled = !g_enabled;
-        g_mark_until = g_enabled ? now + 8000000ull : 0;
+        g_mark_until = g_enabled ? now + g_mark_len : 0;
         out("botao: %s\n", g_enabled ? "LIGADO" : "desligado");
     }
 }
@@ -772,7 +809,7 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
 {
     (void)argc; (void)argv;
     g_t0 = sceKernelGetProcessTime();
-    out("--- NegativeFG v27 (so movimento) ---\n");
+    out("--- NegativeFG v29 ---\n");
     if (sceKernelDlsym(0x2001, "sceKernelMapNamedSystemFlexibleMemory", (void **)&g_map_system) != 0) g_map_system = 0;
     HOOK32(sceKernelAllocateDirectMemory);
     HOOK32(sceKernelMapDirectMemory);
