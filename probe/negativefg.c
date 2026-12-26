@@ -484,7 +484,7 @@ static void *worker(void *unused)
         int say = seq <= 3u;
         if (g_j.after) {                                  /* modo B */
             static u32 frames, samples;
-            int probe = 0; (void)frames;
+            int probe = (++frames % 45u) == 0 && samples < 30u;   /* mede em que atualizacao da TV cada quadro entra */
             u64 v0 = probe ? vblank_now() : 0;
             if (wait_cpu(g_fence_a, seq, 250000u, &g_gpu_us)) {
                 u64 st[16];
@@ -760,7 +760,7 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
 {
     (void)argc; (void)argv;
     g_t0 = sceKernelGetProcessTime();
-    out("--- NegativeFG v32 ---\n");
+    out("--- NegativeFG v33 ---\n");
     if (sceKernelDlsym(0x2001, "sceKernelMapNamedSystemFlexibleMemory", (void **)&g_map_system) != 0) g_map_system = 0;
     HOOK32(sceKernelAllocateDirectMemory);
     HOOK32(sceKernelMapDirectMemory);
