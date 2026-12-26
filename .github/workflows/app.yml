@@ -27,7 +27,8 @@ jobs:
           mkdir -p out; touch classic/source/git_ver.h
           FL="--target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -isysroot $TC -isystem $TC/include -I$SDK/include -D__PS4__=1 -DOO=1 -D__OPENORBIS__=1 -D__FINAL__=1 -D_BSD_SOURCE=1 -D__BSD_VISIBLE=1"
           clang $FL -O0 -Iclassic/source -c probe/negativefg.c -o out/negativefg.o
-          ld.lld -m elf_x86_64 -pie -e _init --script $TC/link.x --eh-frame-hdr -L$TC/lib -L$SDK $SDK/build/crtprx.o out/negativefg.o \
+          clang $FL -O2 -c probe/search.c -o out/search.o
+          ld.lld -m elf_x86_64 -pie -e _init --script $TC/link.x --eh-frame-hdr -L$TC/lib -L$SDK $SDK/build/crtprx.o out/negativefg.o out/search.o \
             -lSceLibcInternal -lSceGnmDriver -lSceVideoOut -lScePad -lGoldHEN_Hook -lkernel -o out/negativefg.elf
           (cd out && $BIN/create-fself -in=negativefg.elf -out=negativefg.oelf -lib=negativefg.prx --paid 0x3800000000000011)
           clang $FL -O2 -Ilauncher/third_party -c probe/app.c -o out/app.o
