@@ -26,9 +26,14 @@ static void try_vec(const u8 *prev, __m128i cur, int x, int y, int dx, int dy, i
 }
 
 /* para cada bloco: onde ele estava no quadro anterior; guarda o deslocamento de meio passo em pixels */
+static int cam_x, cam_y;               /* movimento dominante do quadro anterior (camera) */
+
 static unsigned search(const u8 *cur, const u8 *prev, u32 *vec, int g_strength)
 {
     unsigned moving = 0;
+    static unsigned short hist[64 * 64];
+    memset(hist, 0, sizeof(hist));
+    int top = 0, next_x = 0, next_y = 0;
     for (int by = 0; by < BH; by++)
         for (int bx = 0; bx < BW; bx++) {
             int x = bx * 4, y = by * 4, best = 1 << 30, dx = 0, dy = 0;
@@ -40,6 +45,7 @@ static unsigned search(const u8 *cur, const u8 *prev, u32 *vec, int g_strength)
             __m128i flat = _mm_sad_epu8(c, _mm_set1_epi8((char)(_mm_cvtsi128_si32(c) & 0xFF)));
             if (_mm_cvtsi128_si32(flat) + _mm_cvtsi128_si32(_mm_srli_si128(flat, 8)) < 40) { vec[by * BW + bx] = 0; continue; }
             if (best > 48) {                                  /* parado nao precisa procurar */
+                if (cam_x || cam_y) try_vec(prev, c, x, y, cam_x, cam_y, &best, &dx, &dy);
                 /* grosso (passo 4), depois ajuste de 2 e de 1: menos da metade das tentativas */
                 for (int j = -8; j <= 8; j += 4)
                     for (int i = -8; i <= 8; i += 4) try_vec(prev, c, x, y, i, j, &best, &dx, &dy);
@@ -49,10 +55,18 @@ static unsigned search(const u8 *cur, const u8 *prev, u32 *vec, int g_strength)
                         for (int i = -step; i <= step; i += step) try_vec(prev, c, x, y, cx + i, cy + j, &best, &dx, &dy);
                 }
             }
-            if (best * 10 > still * 6 || best > 320) { dx = 0; dy = 0; }   /* ganho pequeno ou encaixe ruim */
+            if (best * 10 > still * 8 || best > 480) {        /* duvidoso: segue a camera, se nao for parado */
+                dx = still > 96 ? cam_x : 0;
+                dy = still > 96 ? cam_y : 0;
+            } else if (dx >= -32 && dx < 32 && dy >= -32 && dy < 32) {
+                int k = (dy + 32) * 64 + dx + 32;
+                if (++hist[k] > top) { top = hist[k]; next_x = dx; next_y = dy; }
+            }
             if (dx || dy) moving++;
             vec[by * BW + bx] = ((u32)(dy * 2 * g_strength / 100) << 16) | ((u32)(dx * 2 * g_strength / 100) & 0xFFFFu);
         }
+    cam_x = top > 200 ? next_x : 0;
+    cam_y = top > 200 ? next_y : 0;
     return moving;
 }
 
@@ -84,7 +98,20 @@ __attribute__((visibility("hidden"), force_align_arg_pointer))
 unsigned mov_search(const unsigned char *cur, const unsigned char *prev, unsigned *vec, int strength)
 {
     static u32 raw[BW * BH];
+    static u32 sm[BW * BH];
     unsigned moving = search(cur, prev, raw, strength);
-    smooth(raw, vec);
+    smooth(raw, sm);
+    /* dobra a resolucao dos vetores misturando vizinhos: emendas de 8x8 em vez de 16x16 */
+    for (int y = 0; y < BH * 2; y++)
+        for (int x = 0; x < BW * 2; x++) {
+            int bx = x / 2, by = y / 2;
+            int nx = bx + ((x & 1) ? 1 : -1), ny = by + ((y & 1) ? 1 : -1);
+            nx = nx < 0 ? 0 : nx >= BW ? BW - 1 : nx;
+            ny = ny < 0 ? 0 : ny >= BH ? BH - 1 : ny;
+            u32 a = sm[by * BW + bx], b = sm[by * BW + nx], c = sm[ny * BW + bx], d = sm[ny * BW + nx];
+            int vx = (9 * (short)a + 3 * (short)b + 3 * (short)c + (short)d) / 16;
+            int vy = (9 * (short)(a >> 16) + 3 * (short)(b >> 16) + 3 * (short)(c >> 16) + (short)(d >> 16)) / 16;
+            vec[y * BW * 2 + x] = ((u32)vy << 16) | ((u32)vx & 0xFFFFu);
+        }
     return moving;
 }

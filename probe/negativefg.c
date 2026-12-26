@@ -413,7 +413,7 @@ static int make_motion_frame(u32 seq, u32 index)
         g_mov = (u8 *)m;
     }
     u8 *cur = g_mov + (g_mv_count & 1u) * 0x40000u, *prev = g_mov + ((g_mv_count + 1u) & 1u) * 0x40000u;
-    u32 *vec = (u32 *)(g_mov + 0x80000u), *table = (u32 *)(g_mov + 0x90000u);
+    u32 *vec = (u32 *)(g_mov + 0x80000u), *table = (u32 *)(g_mov + 0xC0000u);
     u32 d[256], *p = d, user[16];
     image_desc(user, g_bufs[index]);
     buffer_desc(user + 8, cur, LW * LH);
@@ -421,7 +421,7 @@ static int make_motion_frame(u32 seq, u32 index)
     p = mark_done(p, seq | 0x80000000u);
     ring_push(d, (u32)(p - d));
     if (!wait_cpu(g_fence_b, seq | 0x80000000u, 20000u, &g_blend_us)) return -1;
-    static u32 raw[BW * BH];
+    static u32 raw[BW * BH * 4];
     /* v30: le a miniatura uma vez para memoria normal (com cache) e procura la */
     static u8 copy[2][LW * LH] __attribute__((aligned(64)));
     memcpy(copy[g_mv_count & 1u], cur, LW * LH);
@@ -432,12 +432,12 @@ static int make_motion_frame(u32 seq, u32 index)
         g_search_us += sceKernelGetProcessTime() - t0;          /* so a busca; a copia vem antes */
         g_search_n++;
     }
-    else memset(vec, 0, BW * BH * 4);
+    else memset(vec, 0, BW * BH * 16);
     g_mv_count++;
     __sync_synchronize();
     image_desc(table, g_bufs[index]);
     image_desc(table + 8, g_extra_mem);
-    buffer_desc(table + 16, vec, BW * BH * 4);
+    buffer_desc(table + 16, vec, BW * BH * 16);
     u64 ta = (u64)(uintptr_t)table;
     user[0] = (u32)ta; user[1] = (u32)(ta >> 32);
     p = d;
@@ -751,7 +751,7 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
 {
     (void)argc; (void)argv;
     g_t0 = sceKernelGetProcessTime();
-    out("--- NegativeFG v30 ---\n");
+    out("--- NegativeFG v31 ---\n");
     if (sceKernelDlsym(0x2001, "sceKernelMapNamedSystemFlexibleMemory", (void **)&g_map_system) != 0) g_map_system = 0;
     HOOK32(sceKernelAllocateDirectMemory);
     HOOK32(sceKernelMapDirectMemory);

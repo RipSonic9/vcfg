@@ -1,4 +1,4 @@
-// desenha cada bloco 16x16 deslocado. s0-s1 = tabela (origem, saida, vetores), s2/s3 = grupo, v0/v1 = thread
+// desenha cada bloco 8x8 deslocado. s0-s1 = tabela (origem, saida, vetores), s2/s3 = grupo, v0/v1 = thread
 .text
   s_load_dwordx8 s[4:11], s[0:1], 0
   s_load_dwordx8 s[12:19], s[0:1], 8
@@ -8,9 +8,9 @@
   s_lshl_b32 s25, s3, 3
   v_add_i32 v3, vcc, s25, v1
   s_waitcnt lgkmcnt(0)
-  v_lshrrev_b32 v4, 4, v2
-  v_lshrrev_b32 v5, 4, v3
-  v_mul_u32_u24 v5, 120, v5
+  v_lshrrev_b32 v4, 3, v2
+  v_lshrrev_b32 v5, 3, v3
+  v_mul_u32_u24 v5, 240, v5
   v_add_i32 v4, vcc, v4, v5
   v_lshlrev_b32 v4, 2, v4
   buffer_load_dword v6, v4, s[20:23], 0 offen
