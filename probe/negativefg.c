@@ -495,7 +495,16 @@ static void *worker(void *unused)
                     seen = sceVideoOutGetFlipStatus(g_handle, st) == 0 && ((s32 *)st)[14] == (s32)g_j.index;
                     if (!seen) sceKernelUsleep(200);
                 }
+                u64 t_seen = sceKernelGetProcessTime();
                 int made = make_motion_frame(seq, g_j.index);
+                {   /* quanto demora para o nosso ficar pronto depois do real: acima de 14 ms perde a vez */
+                    static u32 n, late;
+                    static u64 sum;
+                    u64 dt = sceKernelGetProcessTime() - t_seen;
+                    sum += dt;
+                    if (dt > 14000ull) late++;
+                    if (++n == 300u) { out("ritmo: pronto em %.1f ms, atrasados %u de 300\n", sum / 1000.0 / n, late); n = late = 0; sum = 0; }
+                }
                 if (made == 1) {
                     u64 v1 = probe ? vblank_now() : 0;
                     s32 c1 = probe ? on_screen() : 0;
@@ -751,7 +760,7 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
 {
     (void)argc; (void)argv;
     g_t0 = sceKernelGetProcessTime();
-    out("--- NegativeFG v31 ---\n");
+    out("--- NegativeFG v32 ---\n");
     if (sceKernelDlsym(0x2001, "sceKernelMapNamedSystemFlexibleMemory", (void **)&g_map_system) != 0) g_map_system = 0;
     HOOK32(sceKernelAllocateDirectMemory);
     HOOK32(sceKernelMapDirectMemory);
