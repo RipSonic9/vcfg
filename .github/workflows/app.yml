@@ -1,0 +1,79 @@
+name: app
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/docker-build/fetch-deps.sh
+      - run: docker build --platform linux/amd64 --target base -t vcfg-build:oo054-llvm18 -f tools/docker-build/build.Dockerfile tools/docker-build/dl
+      - name: gerar shaders, fonte e icone
+        run: |
+          sudo apt-get update && sudo apt-get install -y llvm-18 clang-18 fonts-dejavu-core python3-pil python3-numpy
+          for n in blend down warp; do
+            clang-18 -x assembler --target=amdgcn-- -mcpu=bonaire -c probe/$n.s -o $n.o
+            llvm-objcopy-18 -O binary -j .text $n.o $n.bin
+            test -s $n.bin
+          done
+          xxd -i blend.bin | sed 's/blend_bin/kernel_bin/g' > probe/kernel.h
+          xxd -i down.bin > probe/down.h
+          xxd -i warp.bin > probe/warp.h
+          /usr/bin/python3 probe/gen.py
+      - name: compilar plugin, app e pkg
+        run: |
+          cat > build_nfg.sh <<'SH'
+          set -e
+          TC=$OO_PS4_TOOLCHAIN; SDK=/opt/goldhen-sdk; BIN=$TC/bin/linux; PKGTOOL=$BIN/PkgTool.Core
+          mkdir -p out; touch classic/source/git_ver.h
+          FL="--target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -isysroot $TC -isystem $TC/include -I$SDK/include -D__PS4__=1 -DOO=1 -D__OPENORBIS__=1 -D__FINAL__=1 -D_BSD_SOURCE=1 -D__BSD_VISIBLE=1"
+          clang $FL -O0 -Iclassic/source -c probe/negativefg.c -o out/negativefg.o
+          ld.lld -m elf_x86_64 -pie -e _init --script $TC/link.x --eh-frame-hdr -L$TC/lib -L$SDK $SDK/build/crtprx.o out/negativefg.o \
+            -lSceLibcInternal -lSceGnmDriver -lSceVideoOut -lScePad -lGoldHEN_Hook -lkernel -o out/negativefg.elf
+          (cd out && $BIN/create-fself -in=negativefg.elf -out=negativefg.oelf -lib=negativefg.prx --paid 0x3800000000000011)
+          clang $FL -O2 -Ilauncher/third_party -c probe/app.c -o out/app.o
+          ld.lld -m elf_x86_64 -pie --script $TC/link.x --eh-frame-hdr $TC/lib/crt1.o out/app.o -L$TC/lib -L$SDK \
+            -lGoldHEN_Hook -lc -lkernel -lSceVideoOut -lScePad -lSceUserService -lSceSysmodule -lSceSystemService -o out/app.elf
+          ST=out/pkg; mkdir -p $ST/sce_sys/about $ST/sce_module
+          (cd out && $BIN/create-fself -in=app.elf -out=app.oelf --eboot=pkg/eboot.bin --paid 0x3800000000000011)
+          SAMPLE=$TC/samples/hello_world; [ -f $SAMPLE/sce_module/libc.prx ] || SAMPLE=$TC/samples/audio-wav
+          cp $SAMPLE/sce_module/libc.prx $SAMPLE/sce_module/libSceFios2.prx $ST/sce_module/
+          cp $SAMPLE/sce_sys/about/right.sprx $ST/sce_sys/about/
+          cp probe/icon0.png $ST/sce_sys/; cp out/negativefg.prx $ST/
+          CID=IV0000-NEGF00001_00-NEGATIVEFG000000; SFO=$ST/sce_sys/param.sfo
+          $PKGTOOL sfo_new $SFO
+          while read -r k t m v; do $PKGTOOL sfo_setentry $SFO $k --type $t --maxsize $m --value $v; done <<EOF
+          APP_TYPE Integer 4 1
+          APP_VER Utf8 8 01.00
+          ATTRIBUTE Integer 4 0
+          CATEGORY Utf8 4 gd
+          CONTENT_ID Utf8 48 $CID
+          DOWNLOAD_DATA_SIZE Integer 4 0
+          SYSTEM_VER Integer 4 0
+          TITLE Utf8 128 NegativeFG
+          TITLE_ID Utf8 12 NEGF00001
+          VERSION Utf8 8 01.00
+          EOF
+          FX=""
+          for f in eboot.bin sce_sys/param.sfo sce_sys/icon0.png sce_sys/about/right.sprx sce_module/libc.prx sce_module/libSceFios2.prx negativefg.prx; do
+            FX="$FX<file targ_path=\"$f\" orig_path=\"$f\" />"
+          done
+          cat > $ST/pkg.gp4 <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <psproject fmt="gp4" version="1000">
+          <volume><volume_type>pkg_ps4_app</volume_type><volume_id>PS4VOLUME</volume_id><volume_ts>2026-12-01 00:00:00</volume_ts>
+          <package content_id="$CID" passcode="00000000000000000000000000000000" storage_type="digital50" app_type="full" />
+          <chunk_info chunk_count="1" scenario_count="1"><chunks><chunk id="0" layer_no="0" label="Chunk #0" /></chunks><scenarios default_id="0"><scenario id="0" type="sp" initial_chunk_count="1" label="Scenario #0">0</scenario></scenarios></chunk_info></volume>
+          <files img_no="0">$FX</files>
+          <rootdir><dir targ_name="sce_sys"><dir targ_name="about" /></dir><dir targ_name="sce_module" /></rootdir>
+          </psproject>
+          EOF
+          (cd $ST && $PKGTOOL pkg_build pkg.gp4 ..)
+          cp out/$CID.pkg out/NegativeFG.pkg
+          SH
+          docker run --rm -e DOTNET_ROLL_FORWARD=Major -v "$PWD:/src" -w /src vcfg-build:oo054-llvm18 bash build_nfg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NegativeFG
+          path: |
+            out/NegativeFG.pkg
+            out/negativefg.prx
