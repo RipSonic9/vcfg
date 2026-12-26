@@ -10,7 +10,6 @@
 #include "kernel.h"   /* gerado de blend.s */
 #include "down.h"     /* gerado de down.s */
 #include "warp.h"     /* gerado de warp.s */
-#include <emmintrin.h>
 #include <stdlib.h>
 
 attr_public const char *g_pluginName = "NegativeFG";
@@ -399,74 +398,8 @@ static u32 *mark_done(u32 *p, u32 value)
     return p;
 }
 
-static __m128i block4(const u8 *img, int x, int y)
-{
-    u32 r[4];
-    for (int i = 0; i < 4; i++) memcpy(&r[i], img + (y + i) * LW + x, 4);
-    return _mm_set_epi32((int)r[3], (int)r[2], (int)r[1], (int)r[0]);
-}
-
-static void try_vec(const u8 *prev, __m128i cur, int x, int y, int dx, int dy, int *best, int *bx, int *by)
-{
-    int px = x + dx, py = y + dy;
-    if (px < 0 || py < 0 || px > LW - 4 || py > 268 - 0) return;
-    __m128i d = _mm_sad_epu8(cur, block4(prev, px, py));
-    int cost = _mm_cvtsi128_si32(d) + _mm_cvtsi128_si32(_mm_srli_si128(d, 8)) + (abs(dx) + abs(dy)) * 4;
-    if (cost < *best) { *best = cost; *bx = dx; *by = dy; }
-}
-
-/* para cada bloco: onde ele estava no quadro anterior; guarda o deslocamento de meio passo em pixels */
-static void search(const u8 *cur, const u8 *prev, u32 *vec)
-{
-    u64 t0 = sceKernelGetProcessTime();
-    for (int by = 0; by < BH; by++)
-        for (int bx = 0; bx < BW; bx++) {
-            int x = bx * 4, y = by * 4, best = 1 << 30, dx = 0, dy = 0;
-            if (y > 266) { vec[by * BW + bx] = 0; continue; }
-            __m128i c = block4(cur, x, y);
-            try_vec(prev, c, x, y, 0, 0, &best, &dx, &dy);
-            int still = best;
-            /* bloco liso: qualquer posicao "encaixa", entao nao mexe */
-            __m128i flat = _mm_sad_epu8(c, _mm_set1_epi8((char)(_mm_cvtsi128_si32(c) & 0xFF)));
-            if (_mm_cvtsi128_si32(flat) + _mm_cvtsi128_si32(_mm_srli_si128(flat, 8)) < 40) { vec[by * BW + bx] = 0; continue; }
-            if (best > 48) {                                  /* parado nao precisa procurar */
-                for (int j = -8; j <= 8; j += 2)
-                    for (int i = -8; i <= 8; i += 2) try_vec(prev, c, x, y, i, j, &best, &dx, &dy);
-                int cx = dx, cy = dy;
-                for (int j = -1; j <= 1; j++)
-                    for (int i = -1; i <= 1; i++) try_vec(prev, c, x, y, cx + i, cy + j, &best, &dx, &dy);
-            }
-            if (best * 10 > still * 6 || best > 320) { dx = 0; dy = 0; }   /* ganho pequeno ou encaixe ruim */
-            if (dx || dy) g_moving++;
-            vec[by * BW + bx] = ((u32)(dy * 2 * g_strength / 100) << 16) | ((u32)(dx * 2 * g_strength / 100) & 0xFFFFu);
-        }
-    g_search_us += sceKernelGetProcessTime() - t0;
-    g_search_n++;
-}
-
-static int median9(int *v)
-{
-    for (int i = 1; i < 9; i++)
-        for (int j = i; j > 0 && v[j] < v[j - 1]; j--) { int t = v[j]; v[j] = v[j - 1]; v[j - 1] = t; }
-    return v[4];
-}
-
-static void smooth(const u32 *in, u32 *outv)
-{
-    for (int y = 0; y < BH; y++)
-        for (int x = 0; x < BW; x++) {
-            int vx[9], vy[9], n = 0;
-            for (int j = -1; j <= 1; j++)
-                for (int i = -1; i <= 1; i++) {
-                    int px = x + i < 0 ? 0 : x + i >= BW ? BW - 1 : x + i, py = y + j < 0 ? 0 : y + j >= BH ? BH - 1 : y + j;
-                    u32 v = in[py * BW + px];
-                    vx[n] = (short)(v & 0xFFFFu);
-                    vy[n] = (short)(v >> 16);
-                    n++;
-                }
-            outv[y * BW + x] = ((u32)median9(vy) << 16) | ((u32)median9(vx) & 0xFFFFu);
-        }
-}
+/* a busca fica em search.c, compilado com otimizacao */
+unsigned mov_search(const unsigned char *cur, const unsigned char *prev, unsigned *vec, int strength);
 
 /* devolve 1 se o quadro novo ficou pronto em g_extra_mem */
 static int make_motion_frame(u32 seq, u32 index)
@@ -489,7 +422,16 @@ static int make_motion_frame(u32 seq, u32 index)
     ring_push(d, (u32)(p - d));
     if (!wait_cpu(g_fence_b, seq | 0x80000000u, 20000u, &g_blend_us)) return -1;
     static u32 raw[BW * BH];
-    if (g_mv_count) { search(cur, prev, raw); smooth(raw, vec); }
+    /* v30: le a miniatura uma vez para memoria normal (com cache) e procura la */
+    static u8 copy[2][LW * LH] __attribute__((aligned(64)));
+    memcpy(copy[g_mv_count & 1u], cur, LW * LH);
+    if (g_mv_count) {
+        u64 t0 = sceKernelGetProcessTime();
+        g_moving += mov_search(copy[g_mv_count & 1u], copy[(g_mv_count + 1u) & 1u], raw, g_strength);
+        memcpy(vec, raw, sizeof(raw));
+        g_search_us += sceKernelGetProcessTime() - t0;          /* so a busca; a copia vem antes */
+        g_search_n++;
+    }
     else memset(vec, 0, BW * BH * 4);
     g_mv_count++;
     __sync_synchronize();
@@ -809,7 +751,7 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
 {
     (void)argc; (void)argv;
     g_t0 = sceKernelGetProcessTime();
-    out("--- NegativeFG v29 ---\n");
+    out("--- NegativeFG v30 ---\n");
     if (sceKernelDlsym(0x2001, "sceKernelMapNamedSystemFlexibleMemory", (void **)&g_map_system) != 0) g_map_system = 0;
     HOOK32(sceKernelAllocateDirectMemory);
     HOOK32(sceKernelMapDirectMemory);
