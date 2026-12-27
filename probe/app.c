@@ -293,7 +293,7 @@ static void draw(float t)
     image(bh_rgba, 124, 124, 20, 8, 124, 124, 0);
     text(&F_s44, 148, 30, "NEGATIVE", INK);
     text(&F_s44, 148 + text_w(&F_s44, "NEGATIVE "), 30, "FG", LPUR);
-    text(&F_s17, 150, 90, "Quadros do Vazio  -  v33 Experimental", DIM);
+    text(&F_s17, 150, 90, "Quadros do Vazio  -  v34 Experimental", DIM);
     rrect(48, 130, 372, 510, 18, PANEL, 0);
     text(&F_s17, 70, 150, "JOGOS", DIM);
     for (int i = 0; i < 3; i++) {

@@ -35,6 +35,17 @@ static void try_vec(const u8 *prev, __m128i c, int x, int y, int dx, int dy, int
     if (cost < *best) { *best = cost; *bx = dx; *by = dy; }
 }
 
+/* HUD do Miles Morales, em blocos de 8x8 da saida (240x135): vida, aparelhos, mapa, celular, avisos, dica */
+static int is_hud(int x, int y)
+{
+    static const unsigned char r[][4] = {
+        { 0, 0, 75, 18 }, { 157, 0, 240, 18 }, { 197, 85, 240, 133 }, { 198, 73, 240, 85 }, { 0, 120, 72, 131 },
+    };
+    for (int i = 0; i < 5; i++)
+        if (x >= r[i][0] && y >= r[i][1] && x < r[i][2] && y < r[i][3]) return 1;
+    return 0;
+}
+
 static int median(short *v, int n)
 {
     for (int i = 1; i < n; i++) {
@@ -80,8 +91,10 @@ unsigned mov_search(const unsigned char *cur, const unsigned char *prev, unsigne
         }
     for (int r = 0; r < RX * RY; r++)
         for (int i = 0; i < cnt[r]; i++) { allx[total] = vx[r][i]; ally[total] = vy[r][i]; total++; }
-    gx = total >= 24 ? median(allx, total) : 0;
-    gy = total >= 24 ? median(ally, total) : 0;
+    int trust = total >= 40;            /* poucos blocos confiaveis (virada brusca, corte): melhor nao inventar */
+    gx = trust ? median(allx, total) : 0;
+    gy = trust ? median(ally, total) : 0;
+    if (!trust) { memset(sx, 0, sizeof(sx)); memset(sy, 0, sizeof(sy)); memset(cnt, 0, sizeof(cnt)); }
     for (int r = 0; r < RX * RY; r++) {
         int mx = cnt[r] >= 6 ? median(vx[r], cnt[r]) : gx;
         int my = cnt[r] >= 6 ? median(vy[r], cnt[r]) : gy;
@@ -102,7 +115,18 @@ unsigned mov_search(const unsigned char *cur, const unsigned char *prev, unsigne
             int py = ((sy[a] * (256 - ax) + sy[b] * ax) / 256 * (256 - ay) + (sy[c] * (256 - ax) + sy[d] * ax) / 256 * ay) / 256;
             /* deslocamento de meio passo em pixels cheios: miniatura x4, metade = x2 */
             int ox = px * 2 * strength / 1600, oy = py * 2 * strength / 1600;
-            if (still[(y / 2) * BW + x / 2] <= 48) { ox = 0; oy = 0; }
+            if (is_hud(x, y)) { ox = 0; oy = 0; }
+            else if (ox || oy) {
+                /* cada bloco escolhe: parado ou andando, o que explicar melhor o que mudou.
+                   Assim o que fica preso na tela (Miles, textos) nao e arrastado junto com o cenario. */
+                int lx = (x / 2) * 4, ly = (y / 2) * 4;
+                int qx = lx + ((px + 8) >> 4), qy = ly + ((py + 8) >> 4);
+                if (ly <= 266 && qx >= 0 && qy >= 0 && qx <= LW - 4 && qy <= 268) {
+                    int zero = still[(y / 2) * BW + x / 2];
+                    int moved = sad(block4(cur, lx, ly), block4(prev, qx, qy));
+                    if (zero + 24 < moved && zero * 10 < moved * 7) { ox = 0; oy = 0; }
+                }
+            }
             if (ox || oy) moving++;
             vec[y * BW * 2 + x] = ((u32)oy << 16) | ((u32)ox & 0xFFFFu);
         }
