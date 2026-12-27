@@ -211,6 +211,7 @@ static volatile u32 *g_fence_a, *g_fence_b; /* a = jogo terminou, b = mistura te
 static u32 g_seq, g_skips, g_bad_tail, g_rescues;
 static volatile u64 g_armed_at;
 static volatile int g_stop;
+static u32 g_fails;
 
 
 static u32 *set_sh(u32 *p, u32 reg, const u32 *v, u32 n)
@@ -349,6 +350,7 @@ static void image_desc(u32 *t, const u8 *mem)
 static u8 *g_mov;                  /* 1 MB: luma0, luma1, vetores, tabela */
 static u32 g_mv_count, g_moving, g_search_n;
 static u64 g_search_us;
+extern int mov_objects;                 /* definido em search.c */
 static int g_strength = 100;            /* opcoes do app: /data/negativefg.cfg */
 static u64 g_mark_len = 8000000ull;
 static void read_cfg(void)
@@ -359,6 +361,8 @@ static void read_cfg(void)
     if (read(fd, b, sizeof(b) - 1) > 0) {
         const char *p = strstr(b, "forca=");
         if (p) g_strength = atoi(p + 6);
+        p = strstr(b, "objetos=");
+        if (p) mov_objects = atoi(p + 8) != 0;
         p = strstr(b, "marca=");
         if (p) g_mark_len = (u64)atoi(p + 6) * 1000000ull;
     }
@@ -522,7 +526,8 @@ static void *worker(void *unused)
                         out("amostra real=%u: gpu pronta v0, copia enviada +%d (tela %d), depois +%d:%d +%d:%d +%d:%d r=0x%x\n",
                             g_j.index, (int)(v1 - v0), c1, (int)(v[0] - v0), c[0], (int)(v[1] - v0), c[1], (int)(v[2] - v0), c[2], f);
                     }
-                } else if (made < 0) { out("o movimento nao voltou\n"); g_stop = 1; }
+                } else if (made < 0 && ++g_fails < 20u) { out("movimento atrasou (%u)\n", g_fails); }
+                else if (made < 0) { out("o movimento nao voltou\n"); g_stop = 1; }
             } else out("quadro %u demorou demais\n", seq);
             g_done_job = seq;
             continue;
@@ -577,9 +582,9 @@ static int pace(u32 index, u32 mode, s64 arg, u32 count, void *dcb[], u32 *dcbSz
 {
     u64 now = sceKernelGetProcessTime();
     if (g_job != g_done_job) {                          /* o anterior ainda nao saiu: segura o jogo */
-        while (g_job != g_done_job && sceKernelGetProcessTime() - now < 300000ull) sceKernelUsleep(100);
+        while (g_job != g_done_job && sceKernelGetProcessTime() - now < 400000ull) sceKernelUsleep(100);
         g_hold_us += sceKernelGetProcessTime() - now;
-        if (g_job != g_done_job) { out("a thread travou\n"); g_stop = 1; }
+        if (g_job != g_done_job) { out("engasgo: pulei um quadro\n"); return 0; }
     }
     if (!g_first) { g_first = now; out("primeiro flip; ligo aos 90 s\n"); }
     u64 t = now - g_first;
@@ -760,7 +765,7 @@ s32 attr_public __attribute__((force_align_arg_pointer)) plugin_load(s32 argc, c
 {
     (void)argc; (void)argv;
     g_t0 = sceKernelGetProcessTime();
-    out("--- NegativeFG v34 ---\n");
+    out("--- NegativeFG v35 ---\n");
     if (sceKernelDlsym(0x2001, "sceKernelMapNamedSystemFlexibleMemory", (void **)&g_map_system) != 0) g_map_system = 0;
     HOOK32(sceKernelAllocateDirectMemory);
     HOOK32(sceKernelMapDirectMemory);

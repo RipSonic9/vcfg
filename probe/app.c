@@ -96,7 +96,7 @@ static Game games[3] = {
     { "Grand Theft Auto V", "CUSA00411", 0, 0, 0, 0, 0 },
     { "Red Dead Redemption 2", "CUSA03041", 0, 0, 0, 0, 0 },
 };
-static int sel, tab, row, forca = 100, marca = 8, other_plugin;
+static int sel, tab, row, forca = 100, marca = 8, objetos = 1, other_plugin;
 static char msg[160] = "Escolha as opções e aperte Salvar";
 static char logbuf[1400];
 static uint8_t *prx_data;
@@ -181,6 +181,7 @@ static void load_state(void)
     if (c) {
         char *p = strstr(c, "forca="); if (p) forca = atoi(p + 6);
         p = strstr(c, "marca="); if (p) marca = atoi(p + 6);
+        p = strstr(c, "objetos="); if (p) objetos = atoi(p + 8);
         free(c);
     }
     sys_sdk_unjailbreak(&jb);
@@ -212,7 +213,7 @@ static void save(void)
     int ok = 1;
     mkdir("/data/GoldHEN", 0777);
     mkdir("/data/GoldHEN/plugins", 0777);
-    int n = snprintf(c, sizeof(c), "forca=%d\nmarca=%d\n", forca, marca);
+    int n = snprintf(c, sizeof(c), "forca=%d\nmarca=%d\nobjetos=%d\n", forca, marca, objetos);
     ok &= write_all(CFG, c, (size_t)n);
     if (games[0].on) ok &= prx_data && write_all(PRX, prx_data, prx_len);
     if (ok) ok = ini_game(games[0].id, games[0].on) >= 0;
@@ -293,7 +294,7 @@ static void draw(float t)
     image(bh_rgba, 124, 124, 20, 8, 124, 124, 0);
     text(&F_s44, 148, 30, "NEGATIVE", INK);
     text(&F_s44, 148 + text_w(&F_s44, "NEGATIVE "), 30, "FG", LPUR);
-    text(&F_s17, 150, 90, "Quadros do Vazio  -  v34 Experimental", DIM);
+    text(&F_s17, 150, 90, "Quadros do Vazio  -  v35 Experimental", DIM);
     rrect(48, 130, 372, 510, 18, PANEL, 0);
     text(&F_s17, 70, 150, "JOGOS", DIM);
     for (int i = 0; i < 3; i++) {
@@ -319,7 +320,7 @@ static void draw(float t)
         line(0, "Frame generation", games[sel].on ? "Ativado" : "Desligado", games[sel].on);
         snprintf(b, sizeof(b), "%d%%", forca); line(1, "Força do movimento", b, 0);
         line(2, "Marca de teste", marca ? "8 s" : "Desligado", 0);
-        line(3, "Atalho no jogo", "L3 + R3", 0);
+        line(3, "Personagens e objetos", objetos ? "Ativado" : "Desligado", objetos);
         rrect(466, 500, 250, 54, 27, row == 4 ? LPUR : PUR, 0);
         ctext(&F_s17, 591, 517, "SALVAR", INK);
         text(&F_s17, 486, 590, msg, LPUR);
@@ -331,6 +332,7 @@ static void draw(float t)
         text(&F_s20, 486, 230, "Testado só em: Miles Morales (CUSA17722), PS4 13.52.", INK);
         text(&F_s20, 486, 268, "Não use junto com GnmScale, VCFG ou XeMoFX.", INK);
         text(&F_s20, 486, 306, "Experimental: o jogo pode travar.", INK);
+        text(&F_s20, 486, 344, "No jogo: L3 + R3 liga e desliga.", INK);
     } else {
         text(&F_s17, 486, 214, "Fim do log  (Triângulo atualiza)", DIM);
         int y = 244;
@@ -362,6 +364,7 @@ static void press(uint32_t b)
         if (row == 0) { games[sel].on = !games[sel].on; snprintf(msg, sizeof(msg), "Aperte Salvar para aplicar"); }
         if (row == 1) forca = forca >= 100 ? 0 : forca + 50;
         if (row == 2) marca = marca ? 0 : 8;
+        if (row == 3) objetos = !objetos;
         if (row == 4) save();
     }
 }
