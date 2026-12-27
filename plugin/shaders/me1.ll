@@ -1,10 +1,11 @@
- ; ME1 replacement prototype: robust pyramidal Lucas-Kanade at L1 resolution.
+ ; ME1 motion-preservation v2: robust pyramidal Lucas-Kanade with a tighter final patch.
 ; ABI preserved: L3 +0xC0/+0xD0, L2 +0xA0/+0xB0, L1 +0x80/+0x90, output +0x180 (FT).
-; Existing dispatch remains 30x68 groups, 64 threads/group: four 16-lane block subgroups.
-; Each subgroup solves one patch at L3, L2, then L1 using a 8x8 lattice (four samples/lane) with 7/3/2 LK iterations across L3/L2/L1.
+; Existing dispatch: 30x68 groups, 64 threads/group, four 16-lane block subgroups.
+; Each block solves L3/L2/L1; final L1 refinement uses a 0.75-radius 8x8 lattice to reduce foreground/background mixing.
+; Confidence uses a clipped photometric residual so a few occluded/mixed samples do not zero an otherwise valid local vector.
 ; Output convention: current(x,y) ~= previous(x + flow.x, y + flow.y), in full-res pixels.
-; This deliberately replaces candidate SAD search. mf8 remains the downstream field filter.
-; Experimental: compile/console validation required before enabling in a release build.
+; Pair with motion-preserving mf8: preserve the block own-flow instead of smoothing it toward the camera field.
+; Experimental: build and PS4 validation required; not a release-ready claim.
 target triple = "amdgcn--"
 declare i32 @llvm.amdgcn.raw.buffer.load.i32(<4 x i32>, i32, i32, i32 immarg)
 declare void @llvm.amdgcn.raw.buffer.store.v2f32(<2 x float>, <4 x i32>, i32, i32, i32 immarg)
@@ -176,12 +177,15 @@ entry:
   %l1_0 = call <2 x float> @lk_iteration(<4 x i32> %cur1, <4 x i32> %prev1, float %x1, float %y1, float %l1u0, float %l1v0, i32 %tid, i32 %base, i32 %sub, i32 960, i32 540, float 1.0)
   %l1_0u = extractelement <2 x float> %l1_0, i32 0
   %l1_0v = extractelement <2 x float> %l1_0, i32 1
-  %l1_1 = call <2 x float> @lk_iteration(<4 x i32> %cur1, <4 x i32> %prev1, float %x1, float %y1, float %l1_0u, float %l1_0v, i32 %tid, i32 %base, i32 %sub, i32 960, i32 540, float 1.0)
+  %l1_1 = call <2 x float> @lk_iteration(<4 x i32> %cur1, <4 x i32> %prev1, float %x1, float %y1, float %l1_0u, float %l1_0v, i32 %tid, i32 %base, i32 %sub, i32 960, i32 540, float 0.75)
   %l1_1u = extractelement <2 x float> %l1_1, i32 0
   %l1_1v = extractelement <2 x float> %l1_1, i32 1
-  %u2 = fadd float %l1_1u, 0.0
-  %v2 = fadd float %l1_1v, 0.0
-  %okv = call i32 @lk_confidence(<4 x i32> %cur1, <4 x i32> %prev1, float %x1, float %y1, float %u2, float %v2, i32 %tid, i32 %base, i32 %sub, i32 960, i32 540, float 1.0)
+  %l1_2 = call <2 x float> @lk_iteration(<4 x i32> %cur1, <4 x i32> %prev1, float %x1, float %y1, float %l1_1u, float %l1_1v, i32 %tid, i32 %base, i32 %sub, i32 960, i32 540, float 0.75)
+  %l1_2u = extractelement <2 x float> %l1_2, i32 0
+  %l1_2v = extractelement <2 x float> %l1_2, i32 1
+  %u2 = fadd float %l1_2u, 0.0
+  %v2 = fadd float %l1_2v, 0.0
+  %okv = call i32 @lk_confidence(<4 x i32> %cur1, <4 x i32> %prev1, float %x1, float %y1, float %u2, float %v2, i32 %tid, i32 %base, i32 %sub, i32 960, i32 540, float 0.75)
   %ok = icmp ne i32 %okv, 0
   %isleader = icmp eq i32 %sub, 0
   br i1 %isleader, label %store, label %done
@@ -502,7 +506,8 @@ entry:
   %c0prev = call float @sample(<4 x i32> %prev, float %c0wx, float %c0wy, i32 %w, i32 %h)
   %c0diff = fsub float %c0prev, %c0cur
   %c0abs = call float @llvm.fabs.f32(float %c0diff)
-  %r1 = fadd float %r0, %c0abs
+  %c0clip = call float @llvm.minnum.f32(float %c0abs, float 24.0)
+  %r1 = fadd float %r0, %c0clip
   %c1i = add i32 %sub, 16
   %c1x = and i32 %c1i, 7
   %c1y = lshr i32 %c1i, 3
@@ -522,7 +527,8 @@ entry:
   %c1prev = call float @sample(<4 x i32> %prev, float %c1wx, float %c1wy, i32 %w, i32 %h)
   %c1diff = fsub float %c1prev, %c1cur
   %c1abs = call float @llvm.fabs.f32(float %c1diff)
-  %r2 = fadd float %r1, %c1abs
+  %c1clip = call float @llvm.minnum.f32(float %c1abs, float 24.0)
+  %r2 = fadd float %r1, %c1clip
   %c2i = add i32 %sub, 32
   %c2x = and i32 %c2i, 7
   %c2y = lshr i32 %c2i, 3
@@ -542,7 +548,8 @@ entry:
   %c2prev = call float @sample(<4 x i32> %prev, float %c2wx, float %c2wy, i32 %w, i32 %h)
   %c2diff = fsub float %c2prev, %c2cur
   %c2abs = call float @llvm.fabs.f32(float %c2diff)
-  %r3 = fadd float %r2, %c2abs
+  %c2clip = call float @llvm.minnum.f32(float %c2abs, float 24.0)
+  %r3 = fadd float %r2, %c2clip
   %c3i = add i32 %sub, 48
   %c3x = and i32 %c3i, 7
   %c3y = lshr i32 %c3i, 3
@@ -562,7 +569,8 @@ entry:
   %c3prev = call float @sample(<4 x i32> %prev, float %c3wx, float %c3wy, i32 %w, i32 %h)
   %c3diff = fsub float %c3prev, %c3cur
   %c3abs = call float @llvm.fabs.f32(float %c3diff)
-  %r4 = fadd float %r3, %c3abs
+  %c3clip = call float @llvm.minnum.f32(float %c3abs, float 24.0)
+  %r4 = fadd float %r3, %c3clip
   %pr = getelementptr [64 x float], ptr addrspace(3) @xx, i32 0, i32 %tid
   store float %r4, ptr addrspace(3) %pr, align 4
   fence syncscope("workgroup") release
